@@ -1,0 +1,9 @@
+*
+!/.gitignore
+!/README.md
+!/rules.py
+!/badge_guard.py
+!/.github/
+!/.github/ISSUE_TEMPLATE/
+!/.github/ISSUE_TEMPLATE/bug.yml
+!/.github/ISSUE_TEMPLATE/rules.md

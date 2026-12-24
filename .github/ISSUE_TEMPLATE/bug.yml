@@ -1,0 +1,49 @@
+name: 游戏问题反馈
+description: 结算、混乱袋、标记、牌库或界面显示异常
+title: "[问题] "
+body:
+  - type: markdown
+    attributes:
+      value: 请用文字描述。公开反馈中请勿附上完整卡图、存档或个人信息。
+  - type: input
+    id: version
+    attributes:
+      label: 游戏与 Mod 版本
+      placeholder: 例如 1.0.3 / 0.1.14
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 问题类型
+      options:
+        - 混乱标记转换或回袋
+        - 迷恋标记与混乱袋
+        - 附属徽章与牌库
+        - 回合结束时的资源与恐惧
+        - 调查员及专属能力
+        - 界面或其他
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: 局面
+      description: 剧本、难度、专属、场上迷恋数量与位置、梦中情人的朝向、当前资源及其他 Mod。
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 请按顺序写出操作和涉及的卡名。涉及混乱袋时，请分别说明揭示、选择和忽略的标记。
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: 实际发生了什么
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期结果
