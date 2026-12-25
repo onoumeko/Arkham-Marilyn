@@ -26,6 +26,8 @@ async function check(){
     const info=JSON.parse(b.decks.createInit(id))
     const refs=info.sets.find(g=>g.id==='requiredCards'&&g.selected).cards.filter(x=>x.code===':lilian:003')
     assert.equal(refs.length,1)
+    assert.equal(refs[0].type_code,'冒险卡')
+    assert.deepEqual(info.options[0].option_select.map(x=>x.name),['盛装出席','妖异魅力','私密信件','桃色交易'])
     assert.equal(refs[0].quantity,1)
     const ref=rows.find(x=>x.code===':lilian:003')
     assert.ok(ref.permanent&&ref.double_sided&&ref.text.includes('献身者')&&ref.back_text.includes('桃色交易'))
@@ -43,6 +45,8 @@ async function check(){
     const missingRef={...d,slots:{...d.slots}}
     delete missingRef.slots[':lilian:003']
     assert.ok(!JSON.parse(b.validate(js(missingRef))).valid)
+    assert.equal(v.slots.find(x=>x.code===':lilian:003').type_code,'冒险卡')
+    assert.ok(ref.text.includes('看背面'))
     assert.ok(v.validation.valid,js(v.validation))
     assert.equal(Object.values(d.slots).reduce((s,v)=>s+v,0),33)
     assert.equal(JSON.parse(d.meta).option_selected,sig.code)

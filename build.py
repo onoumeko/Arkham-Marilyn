@@ -27,7 +27,7 @@ def t(tag,value=None):
     return dict(tag=tag,**({} if value is None else dict(contents=value)))
 def code(i): return f':lilian:{i:03d}'
 def bi(zh,en): return dict(zh=zh,en=en)
-pack=dict(id='lilian',api=2,version='0.1.23',name=bi('丽莲·莫特森 · 梦中情人','Lilian Mortensen · Dream Lover'),
+pack=dict(id='lilian',api=2,version='0.1.24',name=bi('丽莲·莫特森 · 梦中情人','Lilian Mortensen · Dream Lover'),
  about=bi('组牌时选择专属，开局自动加入。','Choose a signature at deck creation.'),cards=[])
 primary=code(41)
 def add(i,name,en,sub,sub_en,traits,traits_en,body,english,meta,cost=None,icons=None):
@@ -85,7 +85,7 @@ for i,(name,en,sub,sub_en,traits,tr,cost,icons,body,english) in enumerate(data,4
 signatures=pack['cards'][2:]
 choices=[]
 for index,asset in enumerate(signatures):
-    choices.append(dict(id=asset['code'],name=asset['front']['name']+'（'+['骷髅','异教徒','石板','古神'][index]+'）',type=['asset'],trait=['lilian'+str(index+4)]))
+    choices.append(dict(id=asset['code'],name=asset['front']['name'],type=['asset'],trait=['lilian'+str(index+4)]))
     asset['build']=dict(quantity=0,hidden=True)
 inv['meta']['_handlers']=[signature_init()]
 for side in ('front','catalog'):
@@ -137,6 +137,10 @@ face.update(quantity=1,deck_limit=1,restrictions=dict(investigator={primary:prim
             real_subname='Infatuation',aliases=['c'+reference],is_unique=False)
 reference_card['catalog']=dict(face,name=face['real_name'],text=face['real_text'],back_text=setup_en,
                                back_name=face['real_name'],back_subname='Setup',official=False)
+# DeckPreview uses the face type verbatim for nonstandard groups.
+# The rules and workshop catalog keep the permanent asset definition.
+face['type_code']=setup_face['type_code']='冒险卡'
+face['text']='组牌时选择 1 张专属支援，战役期间固定。每个冒险开始时加入对应符号。创建牌组后，右键此卡选择「看背面」查看设置。\n\n'+ref
 for stem in ('3a','3b'):
     dest=root/'参考卡'
     dest.mkdir(exist_ok=True)
@@ -144,7 +148,7 @@ for stem in ('3a','3b'):
     shutil.copyfile(next(dest.glob(stem+'_*.png')),out/'art'/(stem+'.png'))
 for name,obj in [('manifest',pack),('text',labels)]:
     (out/(name+'.json')).write_text(json.dumps(obj,ensure_ascii=False,indent=1 if name=='text' else None,separators=(',',':'))+'\n',encoding='utf8')
-with zipfile.ZipFile(root/'Lilian-0.1.23-base.zip','w',zipfile.ZIP_DEFLATED) as z:
+with zipfile.ZipFile(root/'Lilian-0.1.24-base.zip','w',zipfile.ZIP_DEFLATED) as z:
     members={'manifest.json','text.json',pack['wasm']}|{c[k] for c in pack['cards'] for k in ['art','artBack','portrait'] if k in c}
     for filename in sorted(members):
         info=zipfile.ZipInfo(filename)

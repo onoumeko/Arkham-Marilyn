@@ -7,7 +7,7 @@ from rules import t,faces
 from engine import game,labels,play
 iid='c:lilian:041'
 import zipfile
-package=root/'Lilian-0.1.23-badge.zip'
+package=root/'Lilian-0.1.24-badge.zip'
 with zipfile.ZipFile(package) as zip_file:
  manifest=json.loads(zip_file.read('manifest.json'))
  assert 'compatSha256' not in manifest

@@ -4,8 +4,8 @@ import json, shutil, zipfile
 from badge_guard import apply as protect_badges
 from rules import t, push, cond, q, query, icons, roles, keys, english
 root=Path(__file__).resolve().parent
-if json.loads((root/'mods/lilian/manifest.json').read_bytes())['version']!='0.1.23':
-    raise SystemExit('0.1.23 experiment requires base version 0.1.23')
+if json.loads((root/'mods/lilian/manifest.json').read_bytes())['version']!='0.1.24':
+    raise SystemExit('0.1.24 experiment requires base version 0.1.24')
 out=root/'visual-mods'/'lilian'
 shutil.copytree(root/'mods'/'lilian',out,dirs_exist_ok=True)
 
@@ -37,7 +37,7 @@ def decorate(value):
                 steps.extend(badge(inner['tag'],inner['contents'][1],codes[inner['contents'][2]]))
         value[:]=steps
 decorate(pack['cards'])
-pack['version']='0.1.23'
+pack['version']='0.1.24'
 repo='https://github.com/onoumeko/Arkham-Lilian-Mortensen'
 pack['about']=dict(zh='丽莲·莫特森｜组牌时选择专属支援，开局自动加入，战役中固定。规则与问题反馈 '+repo+'/issues',
                    en='Lilian Mortensen | Choose a campaign signature at deck creation. Report issues at '+repo+'/issues')
@@ -58,6 +58,6 @@ for key,icon,role,title in zip(keys,icons,roles,english):
         text='移动到非弱点卡牌上时，可以横置或重整该卡牌。\n'+effects[roles.index(role)]),
         **{'def':dict(unique=False,classSymbols=['Neutral'],cardTraits=[])}))
 (out/'manifest.json').write_text(json.dumps(pack,ensure_ascii=False,separators=(',',':')),encoding='utf8')
-with zipfile.ZipFile(root/'Lilian-0.1.23-badge.zip','w',zipfile.ZIP_DEFLATED) as z:
+with zipfile.ZipFile(root/'Lilian-0.1.24-badge.zip','w',zipfile.ZIP_DEFLATED) as z:
     for name in sorted({'manifest.json','text.json',pack['wasm']}|{c[k] for c in pack['cards'] for k in ['art','artBack','portrait'] if k in c}):
         z.write(out/name,name)
