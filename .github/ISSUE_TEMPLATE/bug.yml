@@ -9,7 +9,7 @@ body:
     id: version
     attributes:
       label: 游戏与 Mod 版本
-      placeholder: 例如 1.0.3 / 0.1.14
+      placeholder: 例如 1.0.5 / 0.1.23
     validations:
       required: true
   - type: dropdown
@@ -17,6 +17,8 @@ body:
     attributes:
       label: 问题类型
       options:
+        - 组牌、专属选择或幕间升级
+        - 冒险卡设置或队友补抽
         - 混乱标记转换或回袋
         - 迷恋标记与混乱袋
         - 附属徽章与牌库
@@ -25,16 +27,26 @@ body:
         - 界面或其他
     validations:
       required: true
+  - type: dropdown
+    id: signature
+    attributes:
+      label: 选择的专属支援
+      options:
+        - 盛装出席（骷髅）
+        - 妖异魅力（异教徒）
+        - 私密信件（石板）
+        - 桃色交易（古神）
+        - 尚未选择或不确定
   - type: textarea
     id: setup
     attributes:
       label: 局面
-      description: 剧本、难度、专属、场上迷恋数量与位置、梦中情人的朝向、当前资源及其他 Mod。
+      description: 剧本、难度、人数、当前阶段、场上迷恋数量与位置、梦中情人的朝向、当前资源及其他 Mod。
   - type: textarea
     id: steps
     attributes:
       label: 复现步骤
-      description: 请按顺序写出操作和涉及的卡名。涉及混乱袋时，请分别说明揭示、选择和忽略的标记。
+      description: 请按顺序写出操作、卡名或卡号（例如 10-66）。涉及混乱袋时，请分别说明揭示、选择和忽略的标记。
     validations:
       required: true
   - type: textarea

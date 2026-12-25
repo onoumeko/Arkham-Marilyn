@@ -1,19 +1,7 @@
 """API 2 rule builders. Token locations are authoritative, with no global counter."""
-def t(tag,c=None):return {'tag':tag,**({} if c is None else {'contents':c})}
-def push(tag,c=None):return {'push':t(tag,c)}
-def sub(family,name,args=None):return push(family+'Message',t(name+'_',args))
-def q(kind,matcher):return dict(kind=kind,matcher=matcher)
-def query(kind,m,bind):return dict(query=q(kind,m),mode='first',bind=bind)
-def cond(test,yes,no=None):return {'if':test,'then':yes,'else':no or []}
-def let(k,v):return {'let':k,'be':v}
-def target(k,id):return t(k.title()+'Target',id)
-def match(k,*ms):return t('AssetMatches' if k=='asset' else 'EnemyMatchAll',list(ms))
-def token(op,dest,key):return sub('Token',op+'Tokens',['$source',dest,key,1])
-def exhaust(dest):return sub('Exhaust','Exhaust',dict(exhaustionSource='$source',exhaustionTarget=dest,exhaustionThen=[]))
-def count(k,m,key):return {'sum':{'map':'token:'+key,'kind':k,'of':{'query':q(k,m)}}}
-def forced(win):return {'tag':'ForcedAbility','window':win}
-def fast(cost=None):return {'tag':"FastAbility'",'cost':cost or t('Free'),'actions':[]}
-def ability(tp,tip,steps,**kw):return dict(type=tp,tooltip=tip,steps=steps,**kw)
+import workspace
+from arkham_rules import (t, push, sub, q, query, cond, let, target, match, token, exhaust, count, forced, fast, ability, field, watch)
+
 labels={}
 def label(key,zh,en):
     labels[key]=dict(zh=zh,en=en)
@@ -111,10 +99,8 @@ abilities=[]
 reveal=[let('iid','$owner'),let('face',{'field':'chaosTokenFace','of':'$2'})]
 # SetAside requests pass physical faces directly to the requesting rule.
 # Collect the effective faces in reveal order and answer once per complete batch.
-def field(obj,name):return {'field':name,'of':obj}
 def remember(name,value):return push('SetGlobal',[aid,name,value])
 def memo(name):return field('$metaMap',name)
-def watch(name,steps):return {'on':name+'_','global':True,'steps':steps}
 def mine(steps):return cond({'eq':['$1','$owner']},steps)
 begin=[let('size',field('$2','contents')),remember('batchSource','$0'),remember('expected','$size'),remember('batch',[]),
        cond({'ne':[memo('historySource'),'$0']},[remember('historySource','$0'),remember('history',[])])]
@@ -155,14 +141,13 @@ handlers=[watch('RequestChaosTokens',[request]),
 # For a normal skill draw the core builds the test panel from RequestedChaosTokens,
 # not from the face modifier. Intercept only a single owner draw, before finalize.
 skill_request=mine([cond(front,[cond({'eq':[field('$0','tag'),'SkillTestSource']},[
-    cond({'eq':['$3','SetAside']},[cond({'eq':['$2',t('Reveal',1)]},[cond({'eq':[{'count':memo('originalDraw')},0]},[
-        remember('skillDraw','$0'),remember('awaitDraw',True)])])])])])])
+    cond({'eq':['$3','SetAside']},[cond({'eq':['$2',t('Reveal',1)]},[remember('skillDraw','$0'),remember('awaitDraw',True)])])])])])
 restore=dict(elder,chaosTokenFace='$printed',chaosTokenRevealedBy=None)
 single=[remember('awaitDraw',False),let('iid','$owner'),let('src',memo('skillDraw')),
         let('printed',field('$0','chaosTokenFace')),let('tid',field('$0','chaosTokenId'))]
 for i,face in enumerate(faces):
     single.append(cond({'eq':['$printed',face]},[
-        xstep(),remember('originalDraw',[restore]),remember('testBanner',[elder]),
+        xstep(),let('stored',{'unique':{'concat':[memo('originalDraw'),[restore]]}}),remember('originalDraw','$stored'),remember('testBanner',[elder]),
         token('Place',aid,keys[i]),cond({'gte':['$n',3]},turn_over(True)),
         sub('ChaosBag','ResetChaosTokens','$src'),
         sub('ChaosBag','ObtainChaosToken','$0'),
@@ -184,28 +169,99 @@ for boundary in ['SkillTestApplyResults','EndSkillTestWindow']:
 # Intercept flat draw-and-choose requests before the engine builds the choice.
 # OnlyInBag excludes drawn tokens. Diff consecutive snapshots to retain draw order.
 live_bag={'query':q('chaosToken',t('OnlyInBag',t('AnyChaosToken')))}
-start_group=[
-    remember('awaitDraw',False),remember('groupSource','$0'),remember('plan','$2'),
-    remember('rows',[]),
-    let('live',live_bag),remember('previous','$live')]
+# Compile native reveal windows into the same ordered choice tree. A window may
+# be offered repeatedly. Consume it once, when the bag actually advances.
+def local_signal(name,steps):
+    return {'on':'SetGlobal','global':True,'steps':[cond({'eq':['$1',name]},[cond({'eq':['$0',aid]},[cond({'ne':['$2',None]},steps)])])]}
+def same_draw(steps):return mine([cond({'eq':['$0',memo('groupSource')]},steps)])
+def plan_fields(plan):
+    return [let('amount',field(plan,'amount')),let('origin',field(plan,'source')),
+            let('then',field(plan,'chooseAndThen'))]
+def choice_plan(rows):
+    return dict(tag='ChooseMatch',tokenMatcher='$matcher',tokenGroups=[],steps=rows,
+                amount='$amount',source='$origin',chooseAndThen='$then',tokenStrategy='ResolveChoice')
+pending=dict(tag='Decided',step=t('Draw'))
+flat_draws={'eq':[{'count':{'filter':{'notIn':[dict(tag='Undecided',step=t('Draw'))]},
+                            'of':field('$2','steps')}},0]}
+until_symbol={'eq':[field('$2','steps'),[dict(tag='Undecided',step=t('DrawUntil',t('IsSymbol')))]]}
+def open_plan(parent,matcher=t('AnyChaosToken')):
+    return [let('parent',parent),remember('building',dict(plan='$2',matcher=matcher,done=[],parent='$parent')),
+            remember('windowOpen',False),remember('slot',pending)]
+begin_group=[remember('awaitDraw',False),remember('groupSource','$0'),
+             let('live',live_bag),remember('previous','$live')]+open_plan(None)
+stop_group=[remember('groupSource',None),remember('building',None),remember('cursor',None),
+            remember('previous',[]),remember('windowOpen',False),remember('slot',None),
+            remember('lilianInsert',None),remember('lilianPublish',None),remember('lilianFold',None),remember('lilianDrawTick',None),remember('lilianItem',None),remember('drawCount',0),remember('lastSign',None)]
 for hook in ['ReplaceCurrentDraw','ReplaceEntireDraw']:
-    handlers.append(watch(hook,[mine([cond(front,[cond({'eq':[field('$0','tag'),'SkillTestSource']},[
-        cond({'eq':[field('$2','tag'),'Choose']},[cond({'eq':[field('$2','tokenStrategy'),'ResolveChoice']},start_group)])])])])]))
+    enter=begin_group if hook=='ReplaceEntireDraw' else [
+        cond({'eq':['$0',memo('groupSource')]},open_plan(memo('building')),begin_group)]
+    accepted=cond({'eq':[field('$2','tag'),'Choose']},[
+        cond({'eq':[field('$2','tokenStrategy'),'ResolveChoice']},[
+            cond(flat_draws,enter,[cond(until_symbol,[same_draw(open_plan(memo('building'),t('IsSymbol')))],stop_group)])],stop_group)],stop_group)
+    if hook=='ReplaceEntireDraw':accepted=cond({'ne':[field('$2','tag'),'ChooseMatch']},[accepted])
+    handlers.append(watch(hook,[mine([cond(front,[cond({'eq':[field('$0','tag'),'SkillTestSource']},[accepted])])])]))
+handlers.append({'on':'Do','global':True,'steps':[cond({'eq':[field('$0','tag'),'CheckWindows']},[
+    let('w',{'first':field('$0','contents')}),let('kind',field('$w','windowType')),
+    cond({'eq':[field('$kind','tag'),'WouldRevealChaosToken']},[
+        cond({'eq':[field('$kind','contents'),[memo('groupSource'),'$owner']]},[remember('windowOpen',True)])])])]})
+close_node=plan_fields('$plan')+[remember('slot',dict(tag='Decided',step=choice_plan('$rows'))),
+                                remember('building','$parent')]
+advance=[remember('windowOpen',False),let('node',memo('building')),let('plan',field('$node','plan')),
+    let('matcher',field('$node','matcher')),let('parent',field('$node','parent')),let('rows',{'concat':[field('$node','done'),[memo('slot')]]}),
+    cond({'eq':[{'count':'$rows'},{'count':field('$plan','steps')}]},close_node,[
+        remember('building',dict(parent='$parent',plan='$plan',matcher='$matcher',done='$rows')),remember('slot',pending)])]
+handlers.append(watch('NextChaosBagStep',[same_draw([cond({'eq':[memo('windowOpen'),True]},advance)])]))
+handlers.append(watch('RunBag',[same_draw([let('root',field(memo('slot'),'step')),
+    cond({'eq':[field('$root','tag'),'ChooseMatch']},[
+        let('todo',field('$root','steps')),remember('cursor',dict(plan='$root',done=[],todo='$todo',parent=None))],stop_group)])]))
+# A cursor stores the resolved prefix, remaining slots and its enclosing group.
+# Walk only the next branch. On a choice boundary, rebuild its ancestors for
+# display without touching sibling draws or losing ignored physical tokens.
+def tail(items):
+    return {'reverse':{'take':{'reverse':items},'times':{'subtract':[{'count':items},1]}}}
+def cursor_vars(node):
+    return [let('node',node),let('plan',field('$node','plan')),let('parent',field('$node','parent')),
+            let('done',field('$node','done')),let('todo',field('$node','todo'))]
+def frame(done):return dict(plan='$plan',parent='$parent',done=done,todo='$rest')
+def dispatch(node,tok):return remember('lilianInsert',dict(node=node,item=tok))
+def append_group(tok):return [let('cursor',memo('cursor')),dispatch('$cursor',tok)]
+def child(todo):
+    return [let('child',todo),dispatch(dict(plan='$step',parent=frame('$done'),done=[],todo='$child'),'$item')]
+descend=[cond({'eq':[field('$step','tokenMatcher'),t('IsSymbol')]},
+              child({'replicate':pending,'times':memo('drawCount')}),child(field('$step','steps')))]
+def publish(node,rows):return remember('lilianPublish',dict(node=node,rows=rows))
+complete=[let('rows',{'concat':['$done',[dict(tag='Resolved',tokens=['$item'])]]}),
+    remember('cursor',frame('$rows')),
+    cond({'eq':[{'count':'$rest'},0]},[cond({'gt':[{'count':memo('physical')},0]},[publish('$node','$rows')])])]
+handlers.append(local_signal('lilianInsert',cursor_vars(field('$2','node'))+[
+    let('item',field('$2','item')),let('first',{'first':'$todo'}),let('step',field('$first','step')),
+    let('rest',tail('$todo')),cond({'eq':[field('$step','tag'),'ChooseMatch']},descend,complete)]))
+handlers.append(local_signal('lilianPublish',cursor_vars(field('$2','node'))+plan_fields('$plan')+[
+    let('matcher',field('$plan','tokenMatcher')),let('rows',field('$2','rows')),let('out',choice_plan('$rows')),
+    cond({'eq':['$parent',None]},[let('src',memo('groupSource')),
+        sub('ChaosBag','ReplaceEntireDraw',['$src','$owner','$out'])],[
+        let('allRows',{'concat':[field('$parent','done'),[dict(tag='Decided',step='$out')],field('$parent','todo')]}),
+        publish('$parent','$allRows')])]))
+# Final answer of each group becomes one resolved row in its parent.
+def fold(groups,chosen):return remember('lilianFold',dict(groups=groups,chosen=chosen))
+handlers.append(watch('ChooseChaosTokenGroups',[same_draw([
+    let('groups',field('$2','tokenGroups')),cond({'eq':[{'count':'$groups'},field('$2','amount')]},[
+        let('parent',field(memo('cursor'),'parent')),cond({'eq':['$parent',None]},stop_group,[
+            let('pick',{'first':{'first':'$groups'}}),let('sign',memo('lastSign')),
+            cond({'eq':[field('$pick','chaosTokenId'),field('$sign','chaosTokenId')]},[
+                cond({'eq':[field(field(memo('cursor'),'plan'),'tokenMatcher'),t('IsSymbol')]},[
+                    fold([['$sign']],[])],[fold('$groups',[])])],[fold('$groups',[])])])])])]))
+handlers.append(local_signal('lilianFold',[let('groups',field('$2','groups')),
+    let('chosen',{'concat':[field('$2','chosen'),{'first':'$groups'}]}),let('rest',tail('$groups')),
+    cond({'gt':[{'count':'$rest'},0]},[fold('$rest','$chosen')],cursor_vars(field(memo('cursor'),'parent'))+[
+        let('rows',{'concat':['$done',[dict(tag='Resolved',tokens='$chosen')]]}),
+        remember('cursor',dict(plan='$plan',parent='$parent',done='$rows',todo='$todo')),
+        cond({'eq':[{'count':'$todo'},0]},[cond({'gt':[{'count':memo('physical')},0]},[publish('$node','$rows')])])])]))
 # Defer reading the bag one message until the current draw has landed.
 handlers.append(watch('RunDrawFromBag',[mine([cond({'eq':[memo('groupSource'),'$0']},[remember('lilianDrawTick','$0')])])]))
-def append_group(tok):
-    row=dict(tag='Resolved',tokens=[tok])
-    plan=dict(tag='ChooseMatch',tokenMatcher=t('AnyChaosToken'),tokenGroups=[],steps='$rows',
-              amount='$amount',source='$origin',chooseAndThen='$then',tokenStrategy='ResolveChoice')
-    return [let('rows',{'concat':[memo('rows'),[row]]}),remember('rows','$rows'),
-        cond({'eq':[{'count':'$rows'},{'count':field('$plan','steps')}]},[
-            let('amount',field('$plan','amount')),let('origin',field('$plan','source')),
-            let('then',field('$plan','chooseAndThen')),let('src',memo('groupSource')),
-            remember('groupSource',None),remember('previous',[]),
-            cond({'gt':[{'count':'$physical'},0]},[sub('ChaosBag','ReplaceEntireDraw',['$src','$owner',plan])])])]
 copy_sign=dict(elder,chaosTokenRevealedBy=None)
 as_sign=[let('tid',field('$draw','chaosTokenId')),let('physical',{'concat':[memo('physical'),['$draw']]}),
-         remember('physical','$physical'),let('virtual',{'concat':[memo('virtual'),[copy_sign]]}),
+         remember('lastSign',copy_sign),remember('physical','$physical'),let('virtual',{'concat':[memo('virtual'),[copy_sign]]}),
          remember('virtual','$virtual')]+append_group(copy_sign)
 row_steps=[let('plan',memo('plan')),let('physical',memo('physical')),let('printed',field('$draw','chaosTokenFace')),
     let('iid','$owner'),]
@@ -216,13 +272,14 @@ for i,f in enumerate(faces):
         cond({'gte':['$n',3]},[token('Place',aid,scandal),push('Flip',['$owner','$source',aid])])]+as_sign,branch)]
 row_steps.append(cond(q('asset',match('asset',own,t('AssetWithTokens',[positive,scandal]))),plain,branch))
 tick=[let('live',live_bag),let('diff',{'filter':{'notIn':'$live'},'of':memo('previous')}),remember('previous','$live'),
-      {'forEach':dict(over='$diff',bind='draw',steps=row_steps)}]
-handlers.append({'on':'SetGlobal','global':True,'steps':[cond({'eq':['$1','lilianDrawTick']},[
-    cond({'eq':['$0',aid]},[cond({'eq':['$2',memo('groupSource')]},tick)])])]})
+      let('size',{'count':'$diff'}),remember('drawCount','$size'),
+      {'forEach':dict(over='$diff',bind='draw',steps=[remember('lilianItem','$draw')])}]
+handlers.append(local_signal('lilianItem',[let('draw','$2')]+row_steps))
+handlers.append(local_signal('lilianDrawTick',[cond({'eq':['$2',memo('groupSource')]},tick)]))
 restore_group=[let('physical',memo('physical')),let('virtual',memo('virtual')),
     {'forEach':dict(over='$virtual',bind='tmp',steps=[sub('ChaosBag','ObtainChaosToken','$tmp')])},
     sub('ChaosBag','ReturnChaosTokens','$physical'),remember('physical',[]),remember('virtual',[])]
-handlers.append(watch('AfterSkillTestEnds',[cond({'gt':[{'count':memo('physical')},0]},restore_group),remember('groupSource',None),remember('rows',[]),remember('previous',[]),remember('plan',None)]))
+handlers.append(watch('AfterSkillTestEnds',[cond({'gt':[{'count':memo('physical')},0]},restore_group)]+stop_group))
 
 def clear_one(k,key,leaving_play=False):
     steps=[token('Remove',target(k,'$dest'),key)]
@@ -231,11 +288,21 @@ def clear_one(k,key,leaving_play=False):
     steps.append(cond(back,[cond({'eq':['$n',1]},turn_over(False))]))
     return steps
 def remove():
+    # Give each host class a distinct label. The last remaining target does
+    # not need a second click, especially when the card is in a collapsed pile.
     picks=[]
     for i,key in enumerate(keys):
-        picks.append(option('remove'+str(i),'移除 · '+roles[i],'Remove '+english[i],[
-            choose([chooser(k,has(k,key),clear_one(k,key)) for k in kinds])],
-            criteria=either(has('asset',key),has('enemy',key))))
+        for zone,zh,en,k,m in [
+            ('dream','梦中情人','Dream Lover','asset',match('asset',own,has('asset',key))),
+            ('ally','盟友','Ally','asset',match('asset',t('NotAsset',own),has('asset',key))),
+            ('enemy','敌人','Enemy','enemy',has('enemy',key))]:
+            exists=t('AssetExists',m) if k=='asset' else t('EnemyCriteria',t('EnemyExists',m))
+            steps=clear_one(k,key)
+            single=[query(k,m,'dest')]+steps
+            many=[choose([chooser(k,m,steps)])]
+            picks.append(option('remove'+zone+str(i),zh+' · 移除'+roles[i]+' 1枚',
+                en+' · Remove one '+english[i].split(' · ')[0],
+                [cond({'eq':[dict(query=q(k,m),mode='count'),1]},single,many)],criteria=exists))
     return [xstep(),choose(picks)]
 abilities.append(ability(dict(tag='ActionAbility',actions=[],skillTypes=None,cost=t('ActionCost',1)),
     label('clear','绯闻 · 花费1个行动移除1枚迷恋','Scandal only · Remove 1 infatuation'),[cond(back,remove())],
@@ -309,18 +376,78 @@ def non_agenda_doom():
     kinds={'asset':'AnyAsset','enemy':'AnyEnemy','location':'Anywhere','investigator':'Anyone',
            'treachery':'AnyTreachery','event':'AnyEvent'}
     values=[{'sum':{'map':k.title()+'Doom','kind':k,'of':{'query':q(k,t(m))}}} for k,m in kinds.items()]
-    return {'add':values+[count('act',t('AnyAct'),'Doom')]}
+    # A native IgnoreDoomOnThis 1 already discounted the first doom on each
+    # affected asset. Never let that same counter protect the agenda twice.
+    discounted=match('asset',t('AssetWithDoom',positive),t('AssetWithModifier',t('IgnoreDoomOnThis',1)))
+    return {'subtract':[{'add':values},dict(query=q('asset',discounted),mode='count')]}
 
 def allowance():
     on_back=count('asset',holder,scandal)
     return {'min':[total(),non_agenda_doom(),{'multiply':[4,on_back]}]}
 
-supports[7]=dict(
-    _modifiers=[dict(kind='agenda',matcher=t('AnyAgenda'),
-                     let=[dict(name='ignored',be=allowance())],
-                     modifiers=[t('DoomThresholdModifier','$ignored')])],
+# The core rechecks the target after the AgendaWouldAdvance windows.
+# Apply only to this agenda, then retire the effect as ForTarget resolves.
+def deal_hook(name,steps):
+    return {'on':name,'global':True,'steps':steps}
+
+deal_target=target('agenda','$agenda')
+deal_apply=[
+    let('agenda',{'first':{'reverse':field('$kind','contents')}}),
+    let('ignored',allowance()),
+    cond({'gt':['$ignored',0]},[
+        {'modify':dict(target=deal_target,modifiers=[t('DoomThresholdModifier','$ignored')],
+                       window=t('EffectPhaseWindow'))}])]
+deal_handlers=[
+    deal_hook('Do',[cond({'eq':[field('$0','tag'),'CheckWindows']},[
+        let('w',{'first':field('$0','contents')}),let('kind',field('$w','windowType')),
+        cond({'eq':[field('$kind','tag'),'AgendaWouldAdvance']},[
+            cond({'eq':[field('$w','windowTiming'),'After']},deal_apply)])])]),
+    deal_hook('CreatedEffect',[cond({'eq':['$2','$source']},[
+        cond({'eq':[field('$3','tag'),'AgendaTarget']},[
+            remember('dealEffect','$0'),remember('dealTarget','$3')])])]),
+    deal_hook('ForTarget',[cond({'eq':[field('$1','tag'),'AdvanceAgendaIfThresholdSatisfied']},[
+        cond({'eq':['$0',memo('dealTarget')]},[
+            let('old',memo('dealEffect')),push('DisableEffect','$old'),
+            remember('dealEffect',None),remember('dealTarget',None)])])])]
+
+supports[7]=dict(_handlers=deal_handlers,
     _abilities=[ability(fast(t('ExhaustCost',aid)),
         label('deal','横置桃色交易 · 将星途璀璨翻至绯闻','Exhaust to flip Stardom to Scandal'),
         [xstep(),query('asset',holder,'dream')]+turn_over(True,'$dream')+
         [cond({'eq':['$n',0]},turn_over(False,'$dream'))],
         criteria=t('Criteria',[t('ControlsThis'),t('AssetExists',match('asset',holder,t('NotAsset',has('asset',scandal))))]))])
+
+def signature_init():
+    # InitDeck carries the player's original serialized ArkhamDB metadata.
+    # Give the parser only the text. All card identities are fixed here.
+    steps=[let('info',field('$0','initDeckDecklist')),let('raw',field('$info','meta')),{'random':{'bind':'newId'}}]
+    for n in range(4,8):
+        code=f'c:lilian:{n:03d}'
+        card=t('PlayerCard',dict(cardCode=code,originalCardCode=code,id='$newId',owner='$id',
+            customizations=[],chained=None,errata=None,facedown=None,meta=None,mutated=None,tabooList=None))
+        steps.append(let('sig'+str(n),card))
+    steps.append({'wasmCall':dict(slot=1,args={'raw':'$raw'})})
+    return {'on':'InitDeck','global':True,'steps':[cond({'eq':[field('$0','initDeckInvestigator'),'$id']},steps)]}
+
+def signature_setup():
+    # Run once on entry for the required reference permanent.
+    steps=[]
+    for i in reversed(range(4)):
+        match_card=t('BasicCardMatch',t('CardWithCardCode',f'c:lilian:{4+i:03d}'))
+        apply=[bag_token(i),push('SetGlobal',[target('asset','$refId'),'signature',faces[i]])]
+        for zone in [t('InHandOf',['NotForPlay',me]),t('InDeckOf',me)]:
+            steps=[cond(q('card',t('ExtendedCardMatches',[zone,match_card])),apply,steps)]
+    return steps
+
+def reference_handlers(missing_faces):
+    cases=[]
+    for i,ids in missing_faces.items():
+        scenarios=t('AnyCriterion',[t('ScenarioExists',t('ScenarioWithId','c'+s)) for s in ids])
+        # The scenario's normal unlisted value is zero. Draw only when resolved,
+        # not on reveal, so ignored or replaced faces never trigger this.
+        draw=[cond({'criteria':scenarios},[push('DrawAnotherChaosToken','$2')])]
+        cases.append(cond({'eq':['$1',faces[i]]},[
+            cond({'eq':[memo('signature'),faces[i]]},draw)]))
+    setup=watch('InvestigatorPlayAsset',[cond({'eq':['$1','$id']},[
+        cond({'eq':[memo('signature'),None]},[let('iid','$owner'),let('refId','$id')]+signature_setup())])])
+    return [setup,watch('ResolveChaosToken',cases)]

@@ -1,0 +1,198 @@
+{
+ "exhaust":{
+  "zh":"横置",
+  "en":"Exhaust"
+ },
+ "ready":{
+  "zh":"重整",
+  "en":"Ready"
+ },
+ "skip":{
+  "zh":"跳过",
+  "en":"Skip"
+ },
+ "healDamage":{
+  "zh":"治疗1伤害",
+  "en":"Heal 1 Damage"
+ },
+ "healHorror":{
+  "zh":"治疗1恐惧",
+  "en":"Heal 1 Horror"
+ },
+ "pickasset":{
+  "zh":"选择支援",
+  "en":"Choose asset"
+ },
+ "pickenemy":{
+  "zh":"选择敌人",
+  "en":"Choose enemy"
+ },
+ "use0x1":{
+  "zh":"[skull] 献身者（持有1枚，移动1枚）　伤害与治疗",
+  "en":"Devotee · Damage and heal (move 1 of 1)"
+ },
+ "use0x2":{
+  "zh":"[skull] 献身者（持有2枚，移动1枚）　伤害与治疗",
+  "en":"Devotee · Damage and heal (move 1 of 2)"
+ },
+ "use0x3":{
+  "zh":"[skull] 献身者（持有3枚，移动1枚）　伤害与治疗",
+  "en":"Devotee · Damage and heal (move 1 of 3)"
+ },
+ "use0x4":{
+  "zh":"[skull] 献身者（持有4枚，移动1枚）　伤害与治疗",
+  "en":"Devotee · Damage and heal (move 1 of 4)"
+ },
+ "use1x1":{
+  "zh":"[cultist] 追随者（持有1枚，移动1枚）　盟友槽位",
+  "en":"Follower · Ally slot (move 1 of 1)"
+ },
+ "use1x2":{
+  "zh":"[cultist] 追随者（持有2枚，移动1枚）　盟友槽位",
+  "en":"Follower · Ally slot (move 1 of 2)"
+ },
+ "use1x3":{
+  "zh":"[cultist] 追随者（持有3枚，移动1枚）　盟友槽位",
+  "en":"Follower · Ally slot (move 1 of 3)"
+ },
+ "use1x4":{
+  "zh":"[cultist] 追随者（持有4枚，移动1枚）　盟友槽位",
+  "en":"Follower · Ally slot (move 1 of 4)"
+ },
+ "use2x1":{
+  "zh":"[tablet] 告密者（持有1枚，移动1枚）　发现线索",
+  "en":"Informant · Discover a clue (move 1 of 1)"
+ },
+ "use2x2":{
+  "zh":"[tablet] 告密者（持有2枚，移动1枚）　发现线索",
+  "en":"Informant · Discover a clue (move 1 of 2)"
+ },
+ "use2x3":{
+  "zh":"[tablet] 告密者（持有3枚，移动1枚）　发现线索",
+  "en":"Informant · Discover a clue (move 1 of 3)"
+ },
+ "use2x4":{
+  "zh":"[tablet] 告密者（持有4枚，移动1枚）　发现线索",
+  "en":"Informant · Discover a clue (move 1 of 4)"
+ },
+ "picklocation":{
+  "zh":"选择地点",
+  "en":"Choose location"
+ },
+ "picktreachery":{
+  "zh":"选择诡计",
+  "en":"Choose treachery"
+ },
+ "pickinvestigator":{
+  "zh":"选择调查员",
+  "en":"Choose investigator"
+ },
+ "pickevent":{
+  "zh":"选择事件",
+  "en":"Choose event"
+ },
+ "use3x1":{
+  "zh":"[elder_thing] 神秘人（持有1枚，移动1枚）　移除毁灭",
+  "en":"Stranger · Remove doom (move 1 of 1)"
+ },
+ "use3x2":{
+  "zh":"[elder_thing] 神秘人（持有2枚，移动1枚）　移除毁灭",
+  "en":"Stranger · Remove doom (move 1 of 2)"
+ },
+ "use3x3":{
+  "zh":"[elder_thing] 神秘人（持有3枚，移动1枚）　移除毁灭",
+  "en":"Stranger · Remove doom (move 1 of 3)"
+ },
+ "use3x4":{
+  "zh":"[elder_thing] 神秘人（持有4枚，移动1枚）　移除毁灭",
+  "en":"Stranger · Remove doom (move 1 of 4)"
+ },
+ "transfer":{
+  "zh":"迷恋 · 每阶段限一次，移动1枚",
+  "en":"Move an infatuation once per phase"
+ },
+ "clear":{
+  "zh":"绯闻 · 花费1个行动移除1枚迷恋",
+  "en":"Scandal only · Remove 1 infatuation"
+ },
+ "removedream0":{
+  "zh":"梦中情人 · 移除献身者 1枚",
+  "en":"Dream Lover · Remove one Devotee"
+ },
+ "removeally0":{
+  "zh":"盟友 · 移除献身者 1枚",
+  "en":"Ally · Remove one Devotee"
+ },
+ "removeenemy0":{
+  "zh":"敌人 · 移除献身者 1枚",
+  "en":"Enemy · Remove one Devotee"
+ },
+ "removedream1":{
+  "zh":"梦中情人 · 移除追随者 1枚",
+  "en":"Dream Lover · Remove one Follower"
+ },
+ "removeally1":{
+  "zh":"盟友 · 移除追随者 1枚",
+  "en":"Ally · Remove one Follower"
+ },
+ "removeenemy1":{
+  "zh":"敌人 · 移除追随者 1枚",
+  "en":"Enemy · Remove one Follower"
+ },
+ "removedream2":{
+  "zh":"梦中情人 · 移除告密者 1枚",
+  "en":"Dream Lover · Remove one Informant"
+ },
+ "removeally2":{
+  "zh":"盟友 · 移除告密者 1枚",
+  "en":"Ally · Remove one Informant"
+ },
+ "removeenemy2":{
+  "zh":"敌人 · 移除告密者 1枚",
+  "en":"Enemy · Remove one Informant"
+ },
+ "removedream3":{
+  "zh":"梦中情人 · 移除神秘人 1枚",
+  "en":"Dream Lover · Remove one Stranger"
+ },
+ "removeally3":{
+  "zh":"盟友 · 移除神秘人 1枚",
+  "en":"Ally · Remove one Stranger"
+ },
+ "removeenemy3":{
+  "zh":"敌人 · 移除神秘人 1枚",
+  "en":"Enemy · Remove one Stranger"
+ },
+ "fear":{
+  "zh":"受到1点直接恐惧",
+  "en":"Take 1 direct horror"
+ },
+ "pay":{
+  "zh":"失去2资源",
+  "en":"Lose 2 resources"
+ },
+ "end":{
+  "zh":"绯闻 · 每枚迷恋分别结算",
+  "en":"Scandal · Resolve each infatuation"
+ },
+ "release":{
+  "zh":"移除离场卡牌上的迷恋",
+  "en":"Remove infatuation from departing card"
+ },
+ "gown":{
+  "zh":"盛装出席 · 谈判难度降低，迷恋目标改为自动成功",
+  "en":"Parley · Reduce difficulty or succeed"
+ },
+ "star":{
+  "zh":"妖异魅力 · 本次打出减费并获得快速",
+  "en":"Uncanny Charm · Reduce cost and gain fast"
+ },
+ "letter":{
+  "zh":"调查失败 · 横置并弃掉含知识图标的手牌，发现2个线索",
+  "en":"Failed investigation · Exhaust and discard an intellect card to discover 2 clues"
+ },
+ "deal":{
+  "zh":"横置桃色交易 · 将星途璀璨翻至绯闻",
+  "en":"Exhaust to flip Stardom to Scandal"
+ }
+}
