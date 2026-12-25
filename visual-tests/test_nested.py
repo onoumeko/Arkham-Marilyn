@@ -7,7 +7,7 @@ from test_groups import draw
 
 def setup(attack):
     if attack:
-        b = json.loads(json.dumps(fixture('lilian-group')).replace('c05158','c04197'))
+        b = json.loads(json.dumps(fixture('marilyn-group')).replace('c05158','c04197'))
         dream(game(b))['tokens'] = []
     else:
         b = json.loads(json.dumps(start()).replace('c05155','c04197').replace('c05158','c11067'))

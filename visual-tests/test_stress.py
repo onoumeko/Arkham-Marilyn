@@ -28,7 +28,7 @@ class Stress(unittest.TestCase):
                 self.assertEqual(payload,[])
         m=dream(game(c))['metaMap']
         for k in ('originalDraw','cursor','building','groupSource','physical','virtual',
-                  'lilianItem','lilianPublish','lilianInsert','lilianFold','previous'):
+                  'marilynItem','marilynPublish','marilynInsert','marilynFold','previous'):
             self.assertFalse(m.get(k),k)
 
     def test_multiple_reactions(self):

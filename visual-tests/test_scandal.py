@@ -3,13 +3,13 @@ import sys
 import unittest
 from pathlib import Path
 sys.path.append(str(Path(__file__).resolve().parents[1]/'tests'))
-from test_lilian import start, game, inv, play, labels, tokens, dream
+from test_marilyn import start, game, inv, play, labels, tokens, dream
 
 class Scandal(unittest.TestCase):
     def test_loss_is_partial_and_rechecked(self):
         base=play(start('Cultist'),[5,1,1,1,1,0])
-        pay='$mod.lilian.pay'
-        fear='$mod.lilian.fear'
+        pay='$mod.marilyn.pay'
+        fear='$mod.marilyn.fear'
         for n,decisions,loss,horror in [(0,'',0,4),(1,'p',1,3),(2,'p',2,3),
                 (3,'pp',3,2),(4,'pp',4,2),(8,'pppp',8,0),(3,'fpp',3,2),(9,'ffff',0,4)]:
             with self.subTest(resources=n,choices=decisions):

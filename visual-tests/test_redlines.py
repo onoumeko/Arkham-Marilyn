@@ -7,10 +7,10 @@ sys.path.append(str(Path(__file__).resolve().parents[1]/'tests'))
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import workspace
 from board_checks import token_ids, queued, entities
-from test_lilian import (start, game, inv, asset, enemy, dream, slots, tokens, bag,
+from test_marilyn import (start, game, inv, asset, enemy, dream, slots, tokens, bag,
                          choices, labels, play, tag, IID, ROLES, WARD, fixture, ghoul)
 
-BADGES={'c:lilian:%03d'%n for n in range(91,95)}
+BADGES={'c:marilyn:%03d'%n for n in range(91,95)}
 def extra(code,face='Skull'):
  b=start(face,code);i=inv(game(b));i['tokens'][-1]=['Resource',12];i['remainingActions']=5
  return b
@@ -69,7 +69,7 @@ class RedLines(unittest.TestCase):
                 self.assertNotIn(c['cardCode'],BADGES,key)
         for zone in (bag(g),scenario.get('customChaosBags',{})):
             self.assertNotIn('custom:',str(zone))
-            self.assertNotIn(':lilian:09',str(zone))
+            self.assertNotIn(':marilyn:09',str(zone))
             for role in ROLES.values():self.assertNotIn(role,str(zone))
 
     def closed(self,b,a):

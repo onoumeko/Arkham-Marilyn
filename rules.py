@@ -5,7 +5,7 @@ from arkham_rules import (t, push, sub, q, query, cond, let, target, match, toke
 labels={}
 def label(key,zh,en):
     labels[key]=dict(zh=zh,en=en)
-    return '$mod.lilian.'+key
+    return '$mod.marilyn.'+key
 def option(key,zh,en,steps,**kw):return dict(label=label(key,zh,en),steps=steps,**kw)
 def choose(options,done=False):
     a={'options':options}
@@ -15,7 +15,7 @@ you=t('You')
 me=t('InvestigatorWithId','$iid')
 here=t('LocationWithInvestigator',me)
 own=t('AssetWithId','$id')
-holder=t('AssetIs','c:lilian:002')
+holder=t('AssetIs','c:marilyn:002')
 aid=target('asset','$id')
 self_inv=target('investigator','$iid')
 positive=t('GreaterThan',t('Static',0))
@@ -191,7 +191,7 @@ begin_group=[remember('awaitDraw',False),remember('groupSource','$0'),
              let('live',live_bag),remember('previous','$live')]+open_plan(None)
 stop_group=[remember('groupSource',None),remember('building',None),remember('cursor',None),
             remember('previous',[]),remember('windowOpen',False),remember('slot',None),
-            remember('lilianInsert',None),remember('lilianPublish',None),remember('lilianFold',None),remember('lilianDrawTick',None),remember('lilianItem',None),remember('drawCount',0),remember('lastSign',None)]
+            remember('marilynInsert',None),remember('marilynPublish',None),remember('marilynFold',None),remember('marilynDrawTick',None),remember('marilynItem',None),remember('drawCount',0),remember('lastSign',None)]
 for hook in ['ReplaceCurrentDraw','ReplaceEntireDraw']:
     enter=begin_group if hook=='ReplaceEntireDraw' else [
         cond({'eq':['$0',memo('groupSource')]},open_plan(memo('building')),begin_group)]
@@ -223,27 +223,27 @@ def cursor_vars(node):
     return [let('node',node),let('plan',field('$node','plan')),let('parent',field('$node','parent')),
             let('done',field('$node','done')),let('todo',field('$node','todo'))]
 def frame(done):return dict(plan='$plan',parent='$parent',done=done,todo='$rest')
-def dispatch(node,tok):return remember('lilianInsert',dict(node=node,item=tok))
+def dispatch(node,tok):return remember('marilynInsert',dict(node=node,item=tok))
 def append_group(tok):return [let('cursor',memo('cursor')),dispatch('$cursor',tok)]
 def child(todo):
     return [let('child',todo),dispatch(dict(plan='$step',parent=frame('$done'),done=[],todo='$child'),'$item')]
 descend=[cond({'eq':[field('$step','tokenMatcher'),t('IsSymbol')]},
               child({'replicate':pending,'times':memo('drawCount')}),child(field('$step','steps')))]
-def publish(node,rows):return remember('lilianPublish',dict(node=node,rows=rows))
+def publish(node,rows):return remember('marilynPublish',dict(node=node,rows=rows))
 complete=[let('rows',{'concat':['$done',[dict(tag='Resolved',tokens=['$item'])]]}),
     remember('cursor',frame('$rows')),
     cond({'eq':[{'count':'$rest'},0]},[cond({'gt':[{'count':memo('physical')},0]},[publish('$node','$rows')])])]
-handlers.append(local_signal('lilianInsert',cursor_vars(field('$2','node'))+[
+handlers.append(local_signal('marilynInsert',cursor_vars(field('$2','node'))+[
     let('item',field('$2','item')),let('first',{'first':'$todo'}),let('step',field('$first','step')),
     let('rest',tail('$todo')),cond({'eq':[field('$step','tag'),'ChooseMatch']},descend,complete)]))
-handlers.append(local_signal('lilianPublish',cursor_vars(field('$2','node'))+plan_fields('$plan')+[
+handlers.append(local_signal('marilynPublish',cursor_vars(field('$2','node'))+plan_fields('$plan')+[
     let('matcher',field('$plan','tokenMatcher')),let('rows',field('$2','rows')),let('out',choice_plan('$rows')),
     cond({'eq':['$parent',None]},[let('src',memo('groupSource')),
         sub('ChaosBag','ReplaceEntireDraw',['$src','$owner','$out'])],[
         let('allRows',{'concat':[field('$parent','done'),[dict(tag='Decided',step='$out')],field('$parent','todo')]}),
         publish('$parent','$allRows')])]))
 # Final answer of each group becomes one resolved row in its parent.
-def fold(groups,chosen):return remember('lilianFold',dict(groups=groups,chosen=chosen))
+def fold(groups,chosen):return remember('marilynFold',dict(groups=groups,chosen=chosen))
 handlers.append(watch('ChooseChaosTokenGroups',[same_draw([
     let('groups',field('$2','tokenGroups')),cond({'eq':[{'count':'$groups'},field('$2','amount')]},[
         let('parent',field(memo('cursor'),'parent')),cond({'eq':['$parent',None]},stop_group,[
@@ -251,14 +251,14 @@ handlers.append(watch('ChooseChaosTokenGroups',[same_draw([
             cond({'eq':[field('$pick','chaosTokenId'),field('$sign','chaosTokenId')]},[
                 cond({'eq':[field(field(memo('cursor'),'plan'),'tokenMatcher'),t('IsSymbol')]},[
                     fold([['$sign']],[])],[fold('$groups',[])])],[fold('$groups',[])])])])])]))
-handlers.append(local_signal('lilianFold',[let('groups',field('$2','groups')),
+handlers.append(local_signal('marilynFold',[let('groups',field('$2','groups')),
     let('chosen',{'concat':[field('$2','chosen'),{'first':'$groups'}]}),let('rest',tail('$groups')),
     cond({'gt':[{'count':'$rest'},0]},[fold('$rest','$chosen')],cursor_vars(field(memo('cursor'),'parent'))+[
         let('rows',{'concat':['$done',[dict(tag='Resolved',tokens='$chosen')]]}),
         remember('cursor',dict(plan='$plan',parent='$parent',done='$rows',todo='$todo')),
         cond({'eq':[{'count':'$todo'},0]},[cond({'gt':[{'count':memo('physical')},0]},[publish('$node','$rows')])])])]))
 # Defer reading the bag one message until the current draw has landed.
-handlers.append(watch('RunDrawFromBag',[mine([cond({'eq':[memo('groupSource'),'$0']},[remember('lilianDrawTick','$0')])])]))
+handlers.append(watch('RunDrawFromBag',[mine([cond({'eq':[memo('groupSource'),'$0']},[remember('marilynDrawTick','$0')])])]))
 copy_sign=dict(elder,chaosTokenRevealedBy=None)
 as_sign=[let('tid',field('$draw','chaosTokenId')),let('physical',{'concat':[memo('physical'),['$draw']]}),
          remember('lastSign',copy_sign),remember('physical','$physical'),let('virtual',{'concat':[memo('virtual'),[copy_sign]]}),
@@ -273,9 +273,9 @@ for i,f in enumerate(faces):
 row_steps.append(cond(q('asset',match('asset',own,t('AssetWithTokens',[positive,scandal]))),plain,branch))
 tick=[let('live',live_bag),let('diff',{'filter':{'notIn':'$live'},'of':memo('previous')}),remember('previous','$live'),
       let('size',{'count':'$diff'}),remember('drawCount','$size'),
-      {'forEach':dict(over='$diff',bind='draw',steps=[remember('lilianItem','$draw')])}]
-handlers.append(local_signal('lilianItem',[let('draw','$2')]+row_steps))
-handlers.append(local_signal('lilianDrawTick',[cond({'eq':['$2',memo('groupSource')]},tick)]))
+      {'forEach':dict(over='$diff',bind='draw',steps=[remember('marilynItem','$draw')])}]
+handlers.append(local_signal('marilynItem',[let('draw','$2')]+row_steps))
+handlers.append(local_signal('marilynDrawTick',[cond({'eq':['$2',memo('groupSource')]},tick)]))
 restore_group=[let('physical',memo('physical')),let('virtual',memo('virtual')),
     {'forEach':dict(over='$virtual',bind='tmp',steps=[sub('ChaosBag','ObtainChaosToken','$tmp')])},
     sub('ChaosBag','ReturnChaosTokens','$physical'),remember('physical',[]),remember('virtual',[])]
@@ -309,7 +309,7 @@ abilities.append(ability(dict(tag='ActionAbility',actions=[],skillTypes=None,cos
     criteria=t('Criteria',[t('ControlsThis'),t('TokensOnThis',[scandal,positive]),either(marked('asset'),marked('enemy'))])))
 # The DSL schedules all four steps at once. Each tick runs after the previous
 # resource loss / horror assignment so it reads the current resource pool.
-scandal_tick='lilianScandalTick'
+scandal_tick='marilynScandalTick'
 fear=[sub('Investigator','InvestigatorDirectDamage',['$iid','$source',0,1])]
 pain=choose([option('fear','受到1点直接恐惧','Take 1 direct horror',fear),
              option('pay','失去2资源','Lose 2 resources',[push('LoseResources',['$iid','$source',2])])])
@@ -422,7 +422,7 @@ def signature_init():
     # Give the parser only the text. All card identities are fixed here.
     steps=[let('info',field('$0','initDeckDecklist')),let('raw',field('$info','meta')),{'random':{'bind':'newId'}}]
     for n in range(4,8):
-        code=f'c:lilian:{n:03d}'
+        code=f'c:marilyn:{n:03d}'
         card=t('PlayerCard',dict(cardCode=code,originalCardCode=code,id='$newId',owner='$id',
             customizations=[],chained=None,errata=None,facedown=None,meta=None,mutated=None,tabooList=None))
         steps.append(let('sig'+str(n),card))
@@ -433,7 +433,7 @@ def signature_setup():
     # Run once on entry for the required reference permanent.
     steps=[]
     for i in reversed(range(4)):
-        match_card=t('BasicCardMatch',t('CardWithCardCode',f'c:lilian:{4+i:03d}'))
+        match_card=t('BasicCardMatch',t('CardWithCardCode',f'c:marilyn:{4+i:03d}'))
         apply=[bag_token(i),push('SetGlobal',[target('asset','$refId'),'signature',faces[i]])]
         for zone in [t('InHandOf',['NotForPlay',me]),t('InDeckOf',me)]:
             steps=[cond(q('card',t('ExtendedCardMatches',[zone,match_card])),apply,steps)]

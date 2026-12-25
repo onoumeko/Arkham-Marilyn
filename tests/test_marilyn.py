@@ -3,7 +3,7 @@ import json
 import unittest
 from engine import fixture, game, labels, play, tag, choices
 
-IID = 'c:lilian:041'
+IID = 'c:marilyn:041'
 ROLES = dict(Cultist='追随者', Tablet='告密者', Skull='献身者', ElderThing='神秘人')
 WARD = [0,0,0,1]
 TRANSFER = [5,0,1,1,0,0,1]
@@ -15,7 +15,7 @@ def asset(g, code='c05155'):
     return next((x for x in g['gameEntities']['assets'].values() if x['cardCode']==code),None)
 
 def dream(g):
-    return asset(g,'c:lilian:002')
+    return asset(g,'c:marilyn:002')
 
 def enemy(g):
     return next(iter(g['gameEntities']['enemies'].values()))
@@ -30,7 +30,7 @@ def bag(g):
     return g['gameMode']['That']['chaosBag']
 
 def start(face=None, card=None, seq=18):
-    save=fixture('lilian-'+str(seq))
+    save=fixture('marilyn-'+str(seq))
     if card:
         # Replace the hand card and its references in the pending play choice.
         save=json.loads(json.dumps(save).replace('"c12066"','"c'+card+'"'))
@@ -266,13 +266,13 @@ class AbilityLimits(unittest.TestCase):
         b=start()
         dream(game(b))['tokens']=[['custom:献身者',2]]
         options=choices(play(b,[]))
-        self.assertFalse(any(x.get('ability',{}).get('cardCode')=='c:lilian:002' for x in options))
+        self.assertFalse(any(x.get('ability',{}).get('cardCode')=='c:marilyn:002' for x in options))
 
     def test_back_action_only(self):
         for n in (1,2):
             b=start()
             dream(game(b)).update(flipped=True,tokens=[['custom:绯闻',1],['custom:追随者',n]])
-            end=game(play(b,[6,'$mod.lilian.removedream1']))
+            end=game(play(b,[6,'$mod.marilyn.removedream1']))
             self.assertEqual(inv(end)['remainingActions'],0)
             self.assertEqual(tokens(dream(end)).get('custom:追随者',0),n-1)
             self.assertEqual(dream(end)['flipped'],n>1)
@@ -322,7 +322,7 @@ class Presentation(unittest.TestCase):
         for face in [*ROLES,'Zero','AutoFail','ElderSign']:
             with self.subTest(face=face):
                 b=play(start(face),[4])
-                self.assertFalse(any(x.get('ability',{}).get('cardCode')=='c:lilian:002' for x in choices(b)))
+                self.assertFalse(any(x.get('ability',{}).get('cardCode')=='c:marilyn:002' for x in choices(b)))
                 b=play(b,['StartSkillTestButton'])
                 self.assertEqual(labels(b),['SkillTestApplyResultsButton'])
                 if face in ROLES:

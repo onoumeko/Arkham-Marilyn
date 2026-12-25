@@ -37,9 +37,9 @@ def asset(b,code):
 
 def test(b,index,location,draw,expected,value,back=False):
  b=copy.deepcopy(b)
- assert asset(b,'c:lilian:003')['metaMap']['signature']==faces[index]
- if back:asset(b,'c:lilian:002').update(flipped=True,tokens=[['custom:绯闻',1],['custom:追随者',1]])
- before=asset(b,'c:lilian:002')['tokens']
+ assert asset(b,'c:marilyn:003')['metaMap']['signature']==faces[index]
+ if back:asset(b,'c:marilyn:002').update(flipped=True,tokens=[['custom:绯闻',1],['custom:追随者',1]])
+ before=asset(b,'c:marilyn:002')['tokens']
  original=ids(b)
  b=play(b,[next(i for i,c in enumerate(choices(b)) if c['investigatorId']=='c01001')])
  p=game(b)['gameEntities']['investigators']['c01001']['playerId']
@@ -61,7 +61,7 @@ def test(b,index,location,draw,expected,value,back=False):
  assert g['gameSkillTestResults']['skillTestResultsChaosTokensValue']==value,g['gameSkillTestResults']
  b=play(b,[(p,'SkillTestApplyResultsButton')])
  assert ids(b)==original and not bag(b)['setAsideChaosTokens'] and not any(rows for _,rows in bag(b)['pendingRequests'])
- assert asset(b,'c:lilian:002')['tokens']==before
+ assert asset(b,'c:marilyn:002')['tokens']==before
  print('PASS',location,'Roland',expected,value,'back' if back else 'front','bag restored')
 
 for seat in (0,1):

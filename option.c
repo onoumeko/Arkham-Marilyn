@@ -40,7 +40,7 @@ static int selected(const char *p, unsigned n) {
         if (result || i>=end || raw[i++]!='"') return 0;
         start=i;
         while(i<end && raw[i]!='"') i++;
-        if(i>=end || i-start!=11 || !eq(raw+start,10,":lilian:00")) return 0;
+        if(i>=end || i-start!=12 || !eq(raw+start,11,":marilyn:00")) return 0;
         result=raw[i-1]-'0';
         if(result<4 || result>7) return 0;
         i++;

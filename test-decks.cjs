@@ -10,8 +10,8 @@ const js = JSON.stringify
 async function check(){
   const b=globalThis.BuildEngine, c=build('cards'), m=build('metadata')
   const file=process.argv[3]
-  const rows=file ? load(file).workshop : load(path.join(__dirname,'visual-mods/lilian/manifest.json')).cards.filter(x=>x.catalog&&x.front).map(x=>({...x.front,...x.build}))
-  const signatures=rows.filter(x=>/^:lilian:00[4-7]$/.test(x.code))
+  const rows=file ? load(file).workshop : load(path.join(__dirname,'visual-mods/marilyn/manifest.json')).cards.filter(x=>x.catalog&&x.front).map(x=>({...x.front,...x.build}))
+  const signatures=rows.filter(x=>/^:marilyn:00[4-7]$/.test(x.code))
   assert.equal(signatures.length,4)
   m.data.cycle.push({code:'mods',name:'Mod',real_name:'Mod',position:999})
   for(const code of new Set(rows.map(c=>c.pack_code))){
@@ -20,32 +20,32 @@ async function check(){
   c.data.all_card.push(...rows)
   await b.init(js(build('version')),js(m),js(c),'zh-cn')
 
- assert.deepEqual(JSON.parse(b.investigators()).filter(x=>x.code.startsWith(':lilian:')).map(x=>x.code),[':lilian:041'])
- const id=':lilian:041', result=[]
+ assert.deepEqual(JSON.parse(b.investigators()).filter(x=>x.code.startsWith(':marilyn:')).map(x=>x.code),[':marilyn:041'])
+ const id=':marilyn:041', result=[]
  for(const sig of signatures){
     const info=JSON.parse(b.decks.createInit(id))
-    const refs=info.sets.find(g=>g.id==='requiredCards'&&g.selected).cards.filter(x=>x.code===':lilian:003')
+    const refs=info.sets.find(g=>g.id==='requiredCards'&&g.selected).cards.filter(x=>x.code===':marilyn:003')
     assert.equal(refs.length,1)
     assert.equal(refs[0].type_code,'冒险卡')
     assert.deepEqual(info.options[0].option_select.map(x=>x.name),['盛装出席','妖异魅力','私密信件','桃色交易'])
     assert.equal(refs[0].quantity,1)
-    const ref=rows.find(x=>x.code===':lilian:003')
+    const ref=rows.find(x=>x.code===':marilyn:003')
     assert.ok(ref.permanent&&ref.double_sided&&ref.text.includes('献身者')&&ref.back_text.includes('桃色交易'))
     assert.equal(info.options[0].option_select.length,4)
     b.decks.createSelection('option_selected',sig.code)
     const d=JSON.parse(await b.decks.create())
-    assert.deepEqual(d.slots,{'01000':1,':lilian:002':1,':lilian:003':1})
+    assert.deepEqual(d.slots,{'01000':1,':marilyn:002':1,':marilyn:003':1})
     const pool=JSON.parse(b.access(js(d),'slots'))
     const base=pool.filter(x=>!x.customization_options&&x.xp===0&&x.faction_code==='mystic'&&!x.subtype_code&&x.deck_limit===2&&!x.faction2_code&&!x.exceptional&&!x.myriad&&['asset','event','skill'].includes(x.type_code)&&x.code.startsWith('0')).slice(0,16)
     const extra=base.pop()
     for(const x of base)b.decks.quantity(d.id,x.code,2,2,'slots','set')
     const v=JSON.parse(b.decks.view(d.id))
     d.slots=Object.fromEntries(v.slots.map(x=>[x.code,x.quantity]))
-    assert.equal(v.slots.filter(x=>x.code===':lilian:003').length,1)
+    assert.equal(v.slots.filter(x=>x.code===':marilyn:003').length,1)
     const missingRef={...d,slots:{...d.slots}}
-    delete missingRef.slots[':lilian:003']
+    delete missingRef.slots[':marilyn:003']
     assert.ok(!JSON.parse(b.validate(js(missingRef))).valid)
-    assert.equal(v.slots.find(x=>x.code===':lilian:003').type_code,'冒险卡')
+    assert.equal(v.slots.find(x=>x.code===':marilyn:003').type_code,'冒险卡')
     assert.ok(ref.text.includes('看背面'))
     assert.ok(v.validation.valid,js(v.validation))
     assert.equal(Object.values(d.slots).reduce((s,v)=>s+v,0),33)

@@ -3,12 +3,12 @@ from pathlib import Path
 base=Path(__file__).resolve().parents[1]
 sys.path.extend([str(base/'tests'),str(base/'badge-tests')])
 from test_badge import Badge
-from test_lilian import Chaos, Transfer, AbilityLimits, Leave, Events
-import test_lilian as rules
-from test_lilian import game, play, start, inv, choices, asset, enemy, dream, tokens, ghoul, IID, tag
+from test_marilyn import Chaos, Transfer, AbilityLimits, Leave, Events
+import test_marilyn as rules
+from test_marilyn import game, play, start, inv, choices, asset, enemy, dream, tokens, ghoul, IID, tag
 
 def badges(g):
-    return [e for e in g['gameEntities']['events'].values() if e['cardCode'].startswith('c:lilian:09')]
+    return [e for e in g['gameEntities']['events'].values() if e['cardCode'].startswith('c:marilyn:09')]
 
 class Presentation(rules.Presentation):
     def test_survival_technique(self):
@@ -29,26 +29,26 @@ class Presentation(rules.Presentation):
                 with self.subTest(face=face,kind=kind):
                     b=play(start(face),[5,0,1]) if kind=='Asset' else play(ghoul(role),[0,0,1,0]+([0] if num==91 else []))
                     g=game(b)
-                    self.assertEqual([e['cardCode'] for e in badges(g)],['c:lilian:%03d'%num])
+                    self.assertEqual([e['cardCode'] for e in badges(g)],['c:marilyn:%03d'%num])
                     self.assertEqual(badges(g)[0]['placement']['tag'],'AttachedTo'+kind)
                     msg=tag('RemoveAllAttachments',[tag('InvestigatorSource',IID),tag(kind+'Target',host(g)['id'])])
                     b['snapshot']['queue'].insert(0,msg)
                     end=game(play(b,[0]))
                     self.assertFalse(badges(end))
                     self.assertEqual(tokens(host(end))['custom:'+role],1)
-                    self.assertFalse(any(c['cardCode'].startswith('c:lilian:09') for c in inv(end)['discard']))
+                    self.assertFalse(any(c['cardCode'].startswith('c:marilyn:09') for c in inv(end)['discard']))
 
 
     def test_new_game_reference(self):
-        b=play(rules.fixture('lilian-setup-1'),[tag('Answer',{'choice':0})])
+        b=play(rules.fixture('marilyn-setup-1'),[tag('Answer',{'choice':0})])
         g=game(b)
-        self.assertEqual(asset(g,'c:lilian:003')['placement'],tag('InPlayArea',IID))
+        self.assertEqual(asset(g,'c:marilyn:003')['placement'],tag('InPlayArea',IID))
         self.assertEqual(len(inv(g)['hand']),5)
-        self.assertFalse(any(c['cardCode']=='c:lilian:003' for c in inv(g)['deck']))
+        self.assertFalse(any(c['cardCode']=='c:marilyn:003' for c in inv(g)['deck']))
 
     def test_replay_real_draws(self):
         for seq,face in [(52,'Cultist'),(54,'Tablet'),(68,'Skull')]:
-            b=rules.fixture('lilian-draw-'+str(seq))
+            b=rules.fixture('marilyn-draw-'+str(seq))
             self.check_display(b,[1],face)
 
     def test_sixth_sense(self):

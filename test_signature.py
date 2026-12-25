@@ -5,9 +5,9 @@ sys.path[:0]=[str(root.parents[1]/'common/arkham-lab')]
 import lab,engine
 from rules import t,faces
 from engine import game,labels,play
-iid='c:lilian:041'
+iid='c:marilyn:041'
 import zipfile
-package=root/'Lilian-0.1.24-badge.zip'
+package=root/'Marilyn-0.1.25-badge.zip'
 with zipfile.ZipFile(package) as zip_file:
  manifest=json.loads(zip_file.read('manifest.json'))
  assert 'compatSha256' not in manifest
@@ -55,15 +55,15 @@ def check(v,idx,baseline=None):
  g=game(v)
  inv=g['gameEntities']['investigators'][iid]
  cards=inv['deck']+[x['contents'] for x in inv['hand']]
- sigs=[x for x in cards if x['cardCode'].startswith('c:lilian:')]
- expected='c:lilian:00'+str(idx+4)
+ sigs=[x for x in cards if x['cardCode'].startswith('c:marilyn:')]
+ expected='c:marilyn:00'+str(idx+4)
  assert [x['cardCode'] for x in sigs]==[expected],sigs
  if baseline is None:
   campaign=g['gameMode']['This']
   baseline=Counter(campaign['chaosBag'])
-  assert [x['contents']['cardCode'] for x in campaign['storyCards'][iid] if 'lilian' in x['contents']['cardCode']]==[expected]
+  assert [x['contents']['cardCode'] for x in campaign['storyCards'][iid] if 'marilyn' in x['contents']['cardCode']]==[expected]
  assert physical(g)==baseline+Counter([faces[idx]]),(physical(g),baseline)
- refs=[x for x in g['gameEntities']['assets'].values() if x['cardCode']=='c:lilian:003']
+ refs=[x for x in g['gameEntities']['assets'].values() if x['cardCode']=='c:marilyn:003']
  assert len(refs)==1 and refs[0]['metaMap']['signature']==faces[idx] and refs[0]['owner']==iid
  restored=game(play(v,[]))
  assert restored['gameMode']==g['gameMode']
@@ -108,20 +108,20 @@ def upgrade(v,deck,choice,iid=iid):
     return w
 
 if __name__=='__main__':
-    control=dict(decks[0],meta=json.dumps({'notes':'option_selected','other':{'option_selected':':lilian:005'}}))
+    control=dict(decks[0],meta=json.dumps({'notes':'option_selected','other':{'option_selected':':marilyn:005'}}))
     base=game(advance(begin(control,True)))
-    assert not any('lilian:00'+str(n) in str(base['gameEntities']['investigators'][iid][zone]) for n in range(4,8) for zone in ('hand','deck'))
+    assert not any('marilyn:00'+str(n) in str(base['gameEntities']['investigators'][iid][zone]) for n in range(4,8) for zone in ('hand','deck'))
     for idx,deck in enumerate(decks):
      v=advance(begin(deck))
      first=check(v,idx)
      for choice in [idx,(idx+1)%4]:
-      second=upgrade(copy.deepcopy(v),deck,f':lilian:00{4+choice}')
+      second=upgrade(copy.deepcopy(v),deck,f':marilyn:00{4+choice}')
       assert check(second,idx)==first
      check(advance(begin(deck,True)),idx,physical(base))
      for seat in [0,1]:
       table=multiplayer(deck,seat)
       check(table,idx)
       g=game(table)
-      assert not any('lilian' in str(x) for x in g['gameMode']['This']['storyCards'].get('c01001',[]))
-      assert next(x for x in g['gameEntities']['assets'].values() if x['cardCode']=='c:lilian:003')['owner']==iid
+      assert not any('marilyn' in str(x) for x in g['gameMode']['This']['storyCards'].get('c01001',[]))
+      assert next(x for x in g['gameEntities']['assets'].values() if x['cardCode']=='c:marilyn:003')['owner']==iid
      print('PASS',faces[idx],'upgrade, changed selection, standalone, both seats, reload')

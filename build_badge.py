@@ -4,14 +4,14 @@ import json, shutil, zipfile
 from badge_guard import apply as protect_badges
 from rules import t, push, cond, q, query, icons, roles, keys, english
 root=Path(__file__).resolve().parent
-if json.loads((root/'mods/lilian/manifest.json').read_bytes())['version']!='0.1.24':
-    raise SystemExit('0.1.24 experiment requires base version 0.1.24')
-out=root/'visual-mods'/'lilian'
-shutil.copytree(root/'mods'/'lilian',out,dirs_exist_ok=True)
+if json.loads((root/'mods/marilyn/manifest.json').read_bytes())['version']!='0.1.25':
+    raise SystemExit('0.1.25 experiment requires base version 0.1.25')
+out=root/'visual-mods'/'marilyn'
+shutil.copytree(root/'mods'/'marilyn',out,dirs_exist_ok=True)
 
 shutil.copyfile(root/'portrait-framed.png',out/'art/portrait.png')
 pack=json.loads((out/'manifest.json').read_bytes())
-codes={key:f':lilian:{i:03d}' for i,key in enumerate(keys,91)}
+codes={key:f':marilyn:{i:03d}' for i,key in enumerate(keys,91)}
 def badge(op,host,code):
     key=host['contents']
     at=t('AttachedToAsset',[key,None]) if host['tag']=='AssetTarget' else t('AttachedToEnemy',key)
@@ -37,10 +37,10 @@ def decorate(value):
                 steps.extend(badge(inner['tag'],inner['contents'][1],codes[inner['contents'][2]]))
         value[:]=steps
 decorate(pack['cards'])
-pack['version']='0.1.24'
-repo='https://github.com/onoumeko/Arkham-Lilian-Mortensen'
+pack['version']='0.1.25'
+repo='https://github.com/onoumeko/Arkham-Marilyn'
 pack['about']=dict(zh='丽莲·莫特森｜组牌时选择专属支援，开局自动加入，战役中固定。规则与问题反馈 '+repo+'/issues',
-                   en='Lilian Mortensen | Choose a campaign signature at deck creation. Report issues at '+repo+'/issues')
+                   en='Marilyn | Choose a campaign signature at deck creation. Report issues at '+repo+'/issues')
 protect_badges(pack)
 
 effects=['该卡牌受到1点伤害，然后治愈你1点伤害或1点恐惧。','你获得额外的1个盟友槽位，直到此迷恋标记离场。','在该卡牌的所在地发现1个线索。','你可以从场上密谋卡以外的卡牌上移除1个毁灭标记。']
@@ -54,10 +54,10 @@ for key,icon,role,title in zip(keys,icons,roles,english):
                                modifiers=[t('RemoveFromGameInsteadOfDiscard')])])
     pack['cards'].append(dict(code=code,kind='json',type='event',name=name,meta=meta,
         art=art,front=dict(code=code,name=role,real_name=name,type_code='event',
-        type_name='迷恋标记',encounter_code='lilian-badge',deck_limit=0,pack_code='lilian',
+        type_name='迷恋标记',encounter_code='marilyn-badge',deck_limit=0,pack_code='marilyn',
         text='移动到非弱点卡牌上时，可以横置或重整该卡牌。\n'+effects[roles.index(role)]),
         **{'def':dict(unique=False,classSymbols=['Neutral'],cardTraits=[])}))
 (out/'manifest.json').write_text(json.dumps(pack,ensure_ascii=False,separators=(',',':')),encoding='utf8')
-with zipfile.ZipFile(root/'Lilian-0.1.24-badge.zip','w',zipfile.ZIP_DEFLATED) as z:
+with zipfile.ZipFile(root/'Marilyn-0.1.25-badge.zip','w',zipfile.ZIP_DEFLATED) as z:
     for name in sorted({'manifest.json','text.json',pack['wasm']}|{c[k] for c in pack['cards'] for k in ['art','artBack','portrait'] if k in c}):
         z.write(out/name,name)

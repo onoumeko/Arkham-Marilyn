@@ -1,7 +1,7 @@
 import sys, unittest
 from pathlib import Path
 sys.path.append(str(Path(__file__).resolve().parents[1]/'tests'))
-from test_lilian import game, bag, play, dream, enemy, choices, tokens, fixture
+from test_marilyn import game, bag, play, dream, enemy, choices, tokens, fixture
 
 def draw(b,charges=2):
     cost=next(iter(game(b)['gameQuestion'].values()))['question']['paymentAmountChoices'][0]
@@ -15,7 +15,7 @@ def inventory(b):
 
 class GroupDraw(unittest.TestCase):
     def test_effective_faces(self):
-        b=fixture('lilian-group')
+        b=fixture('marilyn-group')
         c=draw(b)
         self.assertEqual(shown(c),['ElderSign','AutoFail','ElderSign'])
         self.assertEqual(tokens(dream(game(c)))['custom:告密者'],1)
@@ -31,7 +31,7 @@ class GroupDraw(unittest.TestCase):
 
     def test_threshold(self):
         for count in [1,2,3]:
-            b=fixture('lilian-group')
+            b=fixture('marilyn-group')
             for x in bag(game(b))['chaosTokens']:
                 x['chaosTokenFace']='Skull'
             c=draw(b,count)
@@ -44,7 +44,7 @@ class GroupDraw(unittest.TestCase):
 
     def test_back_or_no_symbols(self):
         for back in [True,False]:
-            b=fixture('lilian-group')
+            b=fixture('marilyn-group')
             if back:
                 dream(game(b)).update(flipped=True,tokens=[['custom:绯闻',1]])
             else:

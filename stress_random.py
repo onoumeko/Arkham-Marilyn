@@ -6,7 +6,7 @@ sys.path.extend([str(r.parents[1]/'common/arkham-lab'),str(r/'visual-tests'),str
 import lab
 from test_nested import setup,groups,draw,game,play,labels,bag,dream,tokens,ids,choose
 from test_redlines import ROLES
-lab.load(r/'Lilian-0.1.24-badge.zip')
+lab.load(r/'Marilyn-0.1.25-badge.zip')
 rows=[]
 for seed in range(48):
     rng=random.Random(seed)
@@ -37,5 +37,5 @@ for seed in range(48):
         c=play(c,[0])
     assert not game(c)['gameSkillTest'] and ids(c)==ids(b) and not bag(game(c))['setAsideChaosTokens'],seed
     rows.append(dict(seed=seed,charges=charges,position=pos,converted=actual,draws=len(seen)))
-(r/'visual-tests/random0124.json').write_text(json.dumps(rows,indent=2),encoding='utf8')
+(r/'visual-tests/random0125.json').write_text(json.dumps(rows,indent=2),encoding='utf8')
 print('PASS',len(rows),sum(x['draws'] for x in rows),sum(x['converted'] for x in rows))

@@ -1,12 +1,12 @@
 import sys, unittest
 from pathlib import Path
 sys.path.append(str(Path(__file__).resolve().parents[1]/'tests'))
-from test_lilian import start, game, inv, asset, dream, play, labels, choices, tokens
+from test_marilyn import start, game, inv, asset, dream, play, labels, choices, tokens
 
-CHARM='c:lilian:005'
+CHARM='c:marilyn:005'
 
 def prepare(copy=True):
-    b=start(card=':lilian:005')
+    b=start(card=':marilyn:005')
     g=game(b)
     i=inv(g)
     i['tokens'][-1]=['Resource',9]

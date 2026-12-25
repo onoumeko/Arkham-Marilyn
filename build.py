@@ -12,7 +12,7 @@ def print_face(stem,dest):
     source,=src.glob('*/*_'+stem+'_*.png')
     trim_print_face(source, dest, landscape=stem.startswith('1'))
 
-out=root/'mods'/'lilian'
+out=root/'mods'/'marilyn'
 (out/'art').mkdir(parents=True,exist_ok=True)
 def export(key,stem):
     dest=out/'art'/(key+'.png')
@@ -25,15 +25,15 @@ def export(key,stem):
 
 def t(tag,value=None):
     return dict(tag=tag,**({} if value is None else dict(contents=value)))
-def code(i): return f':lilian:{i:03d}'
+def code(i): return f':marilyn:{i:03d}'
 def bi(zh,en): return dict(zh=zh,en=en)
-pack=dict(id='lilian',api=2,version='0.1.24',name=bi('丽莲·莫特森 · 梦中情人','Lilian Mortensen · Dream Lover'),
+pack=dict(id='marilyn',api=2,version='0.1.25',name=bi('丽莲·莫特森 · 梦中情人','Marilyn · Dream Lover'),
  about=bi('组牌时选择专属，开局自动加入。','Choose a signature at deck creation.'),cards=[])
 primary=code(41)
 def add(i,name,en,sub,sub_en,traits,traits_en,body,english,meta,cost=None,icons=None):
     kind='investigator' if i==1 else 'asset'
     fac='mystic' if i==1 else 'neutral'
-    base=dict(code=primary if i==1 else code(i),type_code=kind,faction_code=fac,pack_code='lilian',deck_limit=1,quantity=1,is_unique=i!=2)
+    base=dict(code=primary if i==1 else code(i),type_code=kind,faction_code=fac,pack_code='marilyn',deck_limit=1,quantity=1,is_unique=i!=2)
     if i>1: base.update(cost=cost,restrictions={'investigator':{primary:primary}})
     tr='. '.join(traits_en)+'.'
     f=dict(base,name=name,real_name=en,subname=sub,real_subname=sub_en,text=body,real_text=english,traits=traits,real_traits=tr)
@@ -49,7 +49,7 @@ def add(i,name,en,sub,sub_en,traits,traits_en,body,english,meta,cost=None,icons=
     pack['cards'].append(card)
     return card,f,cat,definition
 
-inv,f,c,d=add(1,'丽莲·莫特森','Lilian Mortensen','媚惑的艳星','The Screen Siren','交际花. 艺人.',['Socialite','Performer'],
+inv,f,c,d=add(1,'丽莲·莫特森','Marilyn','媚惑的艳星','The Screen Siren','交际花. 艺人.',['Socialite','Performer'],
 '你以梦中情人（星途璀璨）在场开始游戏。\n[free]：将梦中情人上的1个迷恋标记移动到你所在地点一张没有迷恋标记的<b>类人</b>或<b>盟友</b>卡牌上，然后参考梦中情人冒险卡。（每阶段限一次。）\n[elder_sign]效果：+1。获得1资源。',
 'You begin the game with Dream Lover in play. [free] Move 1 infatuation from it to a Humanoid or Ally here without one. Limit once per phase. [elder_sign] +1. Gain 1 resource.',investigator)
 inv.update(portrait=export('portrait','0a'),artBack=export('1b','1b'))
@@ -85,7 +85,7 @@ for i,(name,en,sub,sub_en,traits,tr,cost,icons,body,english) in enumerate(data,4
 signatures=pack['cards'][2:]
 choices=[]
 for index,asset in enumerate(signatures):
-    choices.append(dict(id=asset['code'],name=asset['front']['name'],type=['asset'],trait=['lilian'+str(index+4)]))
+    choices.append(dict(id=asset['code'],name=asset['front']['name'],type=['asset'],trait=['marilyn'+str(index+4)]))
     asset['build']=dict(quantity=0,hidden=True)
 inv['meta']['_handlers']=[signature_init()]
 for side in ('front','catalog'):
@@ -114,7 +114,7 @@ pack['cards'].append(dict(code=reference,kind='json',type='asset',name='Infatuat
     meta=dict(_handlers=reference_handlers(missing_faces),_modifiers=[dict(kind='asset',matcher=t('AssetWithId','$id'),modifiers=[t('CannotLeavePlay')])]),
     art='art/3a.png',artBack='art/3b.png',front=dict(code=reference,name='梦中情人 · 冒险卡',
     subname='迷恋标记',real_name='Infatuation Reference',type_code='asset',faction_code='neutral',
-    permanent=True,real_text='Permanent. Infatuation reference.',deck_limit=0,pack_code='lilian',text=ref),
+    permanent=True,real_text='Permanent. Infatuation reference.',deck_limit=0,pack_code='marilyn',text=ref),
     **{'def':dict(permanent=True,unique=False,classSymbols=['Neutral'],cardTraits=[])}))
 setup_zh=('剧本开始时，丽莲·莫特森可以选择1个额外的[skull]、[cultist]、[tablet]或[elder_thing]标记加入混乱袋中直到剧本结束。然后根据所选择的标记将以下卡牌加入牌库（不计入卡牌张数）。\n'
           '[skull] “钻石和晚礼服。” 加入1张盛装出席。\n[cultist] “没人不喜欢我。” 加入1张妖异魅力。\n'
@@ -148,7 +148,7 @@ for stem in ('3a','3b'):
     shutil.copyfile(next(dest.glob(stem+'_*.png')),out/'art'/(stem+'.png'))
 for name,obj in [('manifest',pack),('text',labels)]:
     (out/(name+'.json')).write_text(json.dumps(obj,ensure_ascii=False,indent=1 if name=='text' else None,separators=(',',':'))+'\n',encoding='utf8')
-with zipfile.ZipFile(root/'Lilian-0.1.24-base.zip','w',zipfile.ZIP_DEFLATED) as z:
+with zipfile.ZipFile(root/'Marilyn-0.1.25-base.zip','w',zipfile.ZIP_DEFLATED) as z:
     members={'manifest.json','text.json',pack['wasm']}|{c[k] for c in pack['cards'] for k in ['art','artBack','portrait'] if k in c}
     for filename in sorted(members):
         info=zipfile.ZipInfo(filename)

@@ -2,9 +2,9 @@
 from test_signature import multiplayer, decks, iid, root, play, game, labels, t
 import copy,sys
 sys.path.insert(0,str(root/'tests'))
-from test_lilian import asset, dream, start, ghoul, enemy, inv, tokens
+from test_marilyn import asset, dream, start, ghoul, enemy, inv, tokens
 
-DEAL='c:lilian:007'
+DEAL='c:marilyn:007'
 def agenda(g):
     return next(iter(g['gameEntities']['agendas'].values()))
 
@@ -150,7 +150,7 @@ def mythos(base):
             g=game(b)
             if g['gamePhase']=='MythosPhase':break
             choices=labels(b)
-            b=play(b,[next((x for x in ('SkipTriggersButton','$mod.lilian.pay') if x in choices),0)])
+            b=play(b,[next((x for x in ('SkipTriggersButton','$mod.marilyn.pay') if x in choices),0)])
         assert g['gamePhase']=='MythosPhase'
         assert agenda(g)['flipped']==(amount==4),(amount,labels(b))
         if amount==2:
