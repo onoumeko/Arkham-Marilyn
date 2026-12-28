@@ -8,7 +8,7 @@ from test_groups import draw
 def setup(attack):
     if attack:
         b = json.loads(json.dumps(fixture('marilyn-group')).replace('c05158','c04197'))
-        dream(game(b))['tokens'] = []
+        seed(game(b),{})
     else:
         b = json.loads(json.dumps(start()).replace('c05155','c04197').replace('c05158','c11067'))
         asset(game(b),'c11067')['tokens'] = [['Charge',9]]
@@ -21,6 +21,8 @@ def setup(attack):
 
 def groups(c):
     return [x['step']['tokenGroups'][0] for x in choices(c)]
+
+from test_marilyn import stock, seed
 
 class Nested(unittest.TestCase):
     def check_card(self, attack):
@@ -43,7 +45,7 @@ class Nested(unittest.TestCase):
                     self.assertTrue(all(x['chaosTokenFace']=='ElderSign' for row in outer for x in row))
                     drawn = set(original)-set(dict(ids(c)))
                     self.assertEqual(len(drawn),charges+3)
-                    self.assertEqual(tokens(dream(g)).get('custom:献身者',0),
+                    self.assertEqual(stock(g).get('custom:献身者',0),
                                      sum(original[i]=='Skull' for i in drawn))
                     self.assertEqual(tokens(asset(g,'c11066' if attack else 'c11067'))['Charge'],9-charges)
                     for pick in (pos,(pos+1)%len(outer)):

@@ -1,12 +1,14 @@
 """Repeatable headless draw stress run. Run with the local lab beside the project."""
 from pathlib import Path
-import sys,random,json
+import os,sys,random,json
 r=Path(__file__).resolve().parent
 sys.path.extend([str(r.parents[1]/'common/arkham-lab'),str(r/'visual-tests'),str(r/'tests')])
 import lab
 from test_nested import setup,groups,draw,game,play,labels,bag,dream,tokens,ids,choose
 from test_redlines import ROLES
-lab.load(r/'Marilyn-0.1.25-badge.zip')
+
+from test_marilyn import stock
+lab.load(Path(os.environ.get('ARKHAM_PACKAGE',r/'Marilyn-0.1.26-badge.zip')))
 rows=[]
 for seed in range(48):
     rng=random.Random(seed)
@@ -30,12 +32,12 @@ for seed in range(48):
         c=play(c,[rng.randrange(width)])
     assert len(seen)==charges+3,(seed,len(seen))
     expected=min(3,sum(original[k] in ROLES for k in seen))
-    actual=sum(tokens(dream(game(c))).get('custom:'+v,0) for v in ROLES.values())
+    actual=sum(stock(game(c)).get('custom:'+v,0) for v in ROLES.values())
     assert actual==expected==sum(original[k]!=v for k,v in seen.items()),(seed,actual,expected,seen)
     for _ in range(20):
         if not game(c)['gameSkillTest']:break
         c=play(c,[0])
     assert not game(c)['gameSkillTest'] and ids(c)==ids(b) and not bag(game(c))['setAsideChaosTokens'],seed
     rows.append(dict(seed=seed,charges=charges,position=pos,converted=actual,draws=len(seen)))
-(r/'visual-tests/random0125.json').write_text(json.dumps(rows,indent=2),encoding='utf8')
+Path(os.environ.get('ARKHAM_STRESS_REPORT',r/'visual-tests/random0125.json')).write_text(json.dumps(rows,indent=2),encoding='utf8')
 print('PASS',len(rows),sum(x['draws'] for x in rows),sum(x['converted'] for x in rows))

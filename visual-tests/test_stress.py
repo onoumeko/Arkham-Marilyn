@@ -11,6 +11,8 @@ def layered():
     asset(game(b),'c01071')['tokens']=[['Charge',4]]
     return b
 
+from test_marilyn import stock, seed
+
 class Stress(unittest.TestCase):
     def finish(self,b,c):
         for _ in range(12):
@@ -55,7 +57,7 @@ class Stress(unittest.TestCase):
                     self.assertIn('SkillTestApplyResultsButton',labels(c))
                     drawn=set(dict(ids(b)))-set(dict(ids(c)))
                     self.assertEqual(len(drawn),4+len(acts))
-                    self.assertEqual(tokens(dream(game(c))).get('custom:献身者',0),
+                    self.assertEqual(stock(game(c)).get('custom:献身者',0),
                                      sum(dict(ids(b))[i]=='Skull' for i in drawn))
                     self.finish(b,c)
 
@@ -73,7 +75,7 @@ class Stress(unittest.TestCase):
                     self.assertEqual(len(rows),3)
                     self.assertEqual(rows[pos][0]['chaosTokenId'],selected)
                     self.assertEqual(rows[pos][0]['chaosTokenFace'],'ElderSign')
-                    self.assertEqual(tokens(dream(game(c)))['custom:告密者'],
+                    self.assertEqual(stock(game(c))['custom:告密者'],
                                      sum(row[0]['chaosTokenFace']=='ElderSign' for row in rows))
                     self.finish(b,play(c,[pos]))
 
@@ -85,7 +87,7 @@ class Stress(unittest.TestCase):
         for path,count in [(['SkipTriggersButton'],1),([choose(c,'09049')],2)]:
             a=play(c,path)
             self.assertIn('SkillTestApplyResultsButton',labels(a))
-            self.assertEqual(tokens(dream(game(a)))['custom:告密者'],count)
+            self.assertEqual(stock(game(a))['custom:告密者'],count)
             self.assertEqual([x['chaosTokenFace'] for x in game(a)['gameSkillTest']['resolvedChaosTokens']],['ElderSign'])
             self.finish(b,a)
 
@@ -97,7 +99,7 @@ class Stress(unittest.TestCase):
                 pool['chaosTokens'][0]['chaosTokenFace']=face
                 pool['forceDraw']=[face,'Tablet']
                 a=play(b,[6,'StartSkillTestButton'])
-                self.assertEqual(tokens(dream(game(a)))['custom:告密者'],1)
+                self.assertEqual(stock(game(a))['custom:告密者'],1)
                 self.assertEqual([x['chaosTokenFace'] for x in game(a)['gameSkillTest']['resolvedChaosTokens']],[face,'ElderSign'])
                 end=play(a,[0])
                 self.assertEqual(ids(end),[(i,f) for i,f in ids(b) if face=='FrostToken' or f!=face])
@@ -109,7 +111,7 @@ class Stress(unittest.TestCase):
             with self.subTest(prior=prior):
                 b=layered()
                 if prior:
-                    dream(game(b))['tokens']=[['custom:献身者',prior]]
+                    seed(game(b),{'custom:献身者':prior})
                 for t in bag(game(b))['chaosTokens']:
                     t['chaosTokenFace']='Tablet'
                 c=draw(b,2)
@@ -127,6 +129,6 @@ class Stress(unittest.TestCase):
                 self.assertEqual(len(seen),6)
                 self.assertEqual(list(seen.values()).count('ElderSign'),3-prior)
                 self.assertTrue(dream(game(c))['flipped'])
-                self.assertEqual(tokens(dream(game(c)))['custom:告密者'],3-prior)
-                self.assertEqual(tokens(dream(game(c)))['custom:绯闻'],1)
+                self.assertEqual(stock(game(c))['custom:告密者'],3-prior)
+                self.assertFalse(tokens(dream(game(c))))
                 self.finish(b,c)

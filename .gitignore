@@ -32,6 +32,7 @@
 !/tests/test_marilyn.py
 !/text.json
 !/visual-tests/test_charm.py
+!/visual-tests/test_doom_scope.py
 !/visual-tests/test_draw_until.py
 !/visual-tests/test_groups.py
 !/visual-tests/test_nested.py

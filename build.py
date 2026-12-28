@@ -3,16 +3,21 @@ from pathlib import Path
 import json, zipfile, shutil, os, subprocess, tempfile
 from workspace import COMMON
 from print_cards import trim_print_face
-from reference_index import read_index
-from rules import investigator, dream, supports, labels, signature_init, reference_handlers
+from reference_index import read_index, independent_agendas
+from rules import deal_handlers, blank_deal_cleanup, investigator, dream, supports, labels, signature_init, reference_handlers
 
 root=Path(__file__).resolve().parent
 src=root.parent/'打印 -300g_87x62_R3_哑膜(已做每边1.5出血线)'
 def print_face(stem,dest):
-    source,=src.glob('*/*_'+stem+'_*.png')
+    patterns = ('*/1a_丽莲莫特森.png','*/正面_1a_丽莲莫特森.png') if stem=='1a' else ('*/*_'+stem+'_*.png',)
+    matches = [path for pattern in patterns for path in src.glob(pattern)]
+    if len(matches) != 1:
+        raise ValueError(f"Expected one print face {stem} under {src}, got {matches}")
+    source = matches[0]
     trim_print_face(source, dest, landscape=stem.startswith('1'))
 
-out=root/'mods'/'marilyn'
+output=Path(os.environ.get('ARKHAM_OUTPUT',root))
+out=output/'mods'/'marilyn'
 (out/'art').mkdir(parents=True,exist_ok=True)
 def export(key,stem):
     dest=out/'art'/(key+'.png')
@@ -27,7 +32,7 @@ def t(tag,value=None):
     return dict(tag=tag,**({} if value is None else dict(contents=value)))
 def code(i): return f':marilyn:{i:03d}'
 def bi(zh,en): return dict(zh=zh,en=en)
-pack=dict(id='marilyn',api=2,version='0.1.25',name=bi('丽莲·莫特森 · 梦中情人','Marilyn · Dream Lover'),
+pack=dict(id='marilyn',api=2,version='0.1.26',name=bi('丽莲·莫特森 · 梦中情人','Marilyn · Dream Lover'),
  about=bi('组牌时选择专属，开局自动加入。','Choose a signature at deck creation.'),cards=[])
 primary=code(41)
 def add(i,name,en,sub,sub_en,traits,traits_en,body,english,meta,cost=None,icons=None):
@@ -49,7 +54,7 @@ def add(i,name,en,sub,sub_en,traits,traits_en,body,english,meta,cost=None,icons=
     pack['cards'].append(card)
     return card,f,cat,definition
 
-inv,f,c,d=add(1,'丽莲·莫特森','Marilyn','媚惑的艳星','The Screen Siren','交际花. 艺人.',['Socialite','Performer'],
+inv,f,c,d=add(1,'丽莲·莫特森','Marilyn','媚惑的艳星','The Screen Siren','社会名流. 艺人.',['Socialite','Performer'],
 '你以梦中情人（星途璀璨）在场开始游戏。\n[free]：将梦中情人上的1个迷恋标记移动到你所在地点一张没有迷恋标记的<b>类人</b>或<b>盟友</b>卡牌上，然后参考梦中情人冒险卡。（每阶段限一次。）\n[elder_sign]效果：+1。获得1资源。',
 'You begin the game with Dream Lover in play. [free] Move 1 infatuation from it to a Humanoid or Ally here without one. Limit once per phase. [elder_sign] +1. Gain 1 resource.',investigator)
 inv.update(portrait=export('portrait','0a'),artBack=export('1b','1b'))
@@ -69,13 +74,15 @@ a.update(artBack=export('2b','2b'),fx={'enter':dict(effect='motes',color='violet
 d.update(permanent=True,subType='Weakness')
 for side in (c,f):side.update(permanent=True,subtype_code='weakness',double_sided=True)
 f.update(back_name='梦中情人',back_subname='绯闻',back_text=prefix+'永久。梦中情人不能离场。\n[action]：移除场上1个迷恋标记。\n<b>强制</b> – 你的回合结束时，场上每有1个迷恋标记，选择受到1点直接恐惧或失去2资源。\n<b>强制</b> – 场上没有迷恋标记时，将此卡翻面。')
-f.update(real_back_text='Permanent. Cannot leave play. [action]: Remove 1 infatuation. Forced: At the end of your turn, for each infatuation in play, take 1 direct horror or lose 2 resources. Flip back when none remain.',back_traits=f['traits'],real_back_traits=f['real_traits'])
+f.update(real_back_text='Permanent. Cannot leave play. [action]: Remove 1 infatuation. Forced: At the end of your turn, for each infatuation in play, take 1 direct horror or lose 2 resources. Flip back when none remain.',back_traits='魅惑. 堕落.',real_back_traits='Charm. Corruption.')
 f['real_text']='Permanent. '+f['real_text']
 data=[
 ('盛装出席','Dressed to Impress','华贵的礼服','Fine Gown','道具. 服装.',['Item','Clothing'],2,['agility']*2,'[reaction]在“谈判”行动期间你进行技能检定时：本次技能检定的难度降低X。其中X为场上迷恋标记的个数。如果谈判的对象有迷恋标记，改为本次技能检定自动成功。','When testing during a parley, lower the difficulty by X. Automatically succeed instead if the subject is infatuated.'),
 ('妖异魅力','Uncanny Charm','风情万种的女星','The Star','魅惑. 天赋.',['Charm','Talent'],2,['willpower']*2,'[reaction]在你将要打出一张盟友支援时，如果你的弃牌堆中有同名盟友支援：本次打出该支援的费用降低X，且该支援获得快速。X为场上迷恋标记的个数。','[reaction] When you would play an Ally asset, if an Ally asset with the same title is in your discard pile: Reduce its cost by X and give it fast for this play.'),
 ('私密信件','Private Letters','让我们来聊聊吧','Let Us Talk','人脉. 恩惠.',['Connection','Favor'],2,['intellect']*2,'[reaction]你在隐藏值小于X的地点的调查检定失败时，横置私密信件：丢弃1张包含[intellect]图标的手牌，发现你所在地点的2个线索。其中X为场上迷恋标记的个数。','When you fail an investigation at a location with shroud below X, exhaust and discard a card with an intellect icon to discover 2 clues at your location.'),
-('桃色交易','A Scandalous Deal','我知道你想要什么','I Know What You Want','魅惑. 堕落.',['Charm','Corruption'],2,['wild']*2,'梦中情人（绯闻）面朝上时，场上除密谋卡以外的卡牌上至多共计X个毁灭标记不计入密谋的毁灭阈值。其中X为场上迷恋标记的个数。\\n[free]在梦中情人（星途璀璨）面朝上时，横置桃色交易：将梦中情人翻至（绯闻）面。','While Scandal is faceup, up to X doom in total on non-agenda cards does not count toward the doom threshold. [free] While Stardom is faceup, exhaust this to flip it to Scandal.')]
+('桃色交易','A Scandalous Deal','我知道你想要什么','I Know What You Want','魅惑. 堕落.',['Charm','Corruption'],2,['wild']*2,'场上有迷恋标记且梦中情人（绯闻）面朝上时，场上除密谋卡以外的卡牌上共计至多X个毁灭标记不计入密谋的毁灭阈值。其中X为场上迷恋标记的个数。\n[free]场上有迷恋标记且梦中情人（星途璀璨）面朝上时，横置桃色交易：将梦中情人翻至（绯闻）面。','While Scandal is faceup and X is positive, up to X doom in total on non-agenda cards does not count toward the doom threshold. [free] While Stardom is faceup and X is positive, exhaust this to flip it to Scandal.')]
+supports[7]['_handlers']=deal_handlers(independent_agendas())
+dream['_handlers'].extend(blank_deal_cleanup())
 for i,(name,en,sub,sub_en,traits,tr,cost,icons,body,english) in enumerate(data,4):
     a,f,c,d=add(i,name,en,sub,sub_en,traits,tr,prefix+body,english+' X is the number of infatuations in play.',supports[i],cost,icons)
     if i==4:
@@ -95,13 +102,17 @@ weakness=pack['cards'][1]
 pack['wasm']='option.wasm'
 with tempfile.TemporaryDirectory() as temp:
     subprocess.run([os.environ.get('ZIG','zig'),'cc','-target','wasm32-freestanding','-Oz','-nostdlib','-fno-builtin',
-        '-I',str(COMMON/'arkham-lab/sdk/sdk/hybrid'),'-Wl,--no-entry','-Wl,--export=__heap_base',
+        '-I',str(Path(os.environ.get('ARKHAM_SDK',COMMON/'arkham-lab/sdk'))/'sdk/hybrid'),'-Wl,--no-entry','-Wl,--export=__heap_base',
         '-Wl,-z,stack-size=16384','-Wl,--initial-memory=262144','-Wl,--max-memory=262144',
         str(root/'option.c'),'-o',str(out/pack['wasm'])],check=True,cwd=temp)
+# Keep the printed permanent rule in core and deck building. Use a normal
+# table tile like Sophie, including on the reverse side.
+weakness.setdefault('build', {})['permanent']=True
+weakness['front'].update(permanent=False, real_text='Marilyn deck only. '+weakness['front']['real_text'])
 # Explicit UI record: ShownFace looks up code + "b" with CardExact.
 f,d=weakness["front"],weakness["def"]
 backface=dict(f,code=code(2)+'b',subname='绯闻',real_subname='Scandal',
-              text=f['back_text'],real_text=f['real_back_text'],aliases=['c'+code(2)+'b'],
+              text=f['back_text'],real_text='Marilyn deck only. '+f['real_back_text'],aliases=['c'+code(2)+'b'],
               other_side_of=code(2),double_sided=False,deck_limit=0)
 for k in ['back_text','back_name','back_subname','real_back_text']:backface.pop(k,None)
 pack['cards'].append(dict(code=backface['code'],kind='json',type='asset',name='Dream Lover Scandal',
@@ -109,7 +120,7 @@ pack['cards'].append(dict(code=backface['code'],kind='json',type='asset',name='D
 # Only the front is a workshop card. It is a required permanent outside the 30-card limit.
 reference=code(3)
 missing_faces,coverage_report=read_index()
-(root/'reference-coverage.json').write_text(json.dumps(coverage_report,indent=2),encoding='utf8')
+(output/'reference-coverage.json').write_text(json.dumps(coverage_report,indent=2),encoding='utf8')
 pack['cards'].append(dict(code=reference,kind='json',type='asset',name='Infatuation Reference',
     meta=dict(_handlers=reference_handlers(missing_faces),_modifiers=[dict(kind='asset',matcher=t('AssetWithId','$id'),modifiers=[t('CannotLeavePlay')])]),
     art='art/3a.png',artBack='art/3b.png',front=dict(code=reference,name='梦中情人 · 冒险卡',
@@ -141,14 +152,23 @@ reference_card['catalog']=dict(face,name=face['real_name'],text=face['real_text'
 # The rules and workshop catalog keep the permanent asset definition.
 face['type_code']=setup_face['type_code']='冒险卡'
 face['text']='组牌时选择 1 张专属支援，战役期间固定。每个冒险开始时加入对应符号。创建牌组后，右键此卡选择「看背面」查看设置。\n\n'+ref
+# CardReader shares subname and traits across flips, but reads each face's name and text.
+# Apply only to display records after catalog and exact back records have been copied.
+f.update(subname='', traits='',
+         text='<b>星途璀璨　·　魅惑，才能</b>\n'+f['text'],
+         back_text='<b>绯闻　·　魅惑，堕落</b>\n'+f['back_text'])
+backface.update(traits=f['back_traits'], real_traits=f['real_back_traits'])
+face.update(subname='', back_subname='', back_name='梦中情人 · 剧情卡')
+setup_face.update(subname='', name=face['back_name'])
 for stem in ('3a','3b'):
-    dest=root/'参考卡'
+    dest=output/'参考卡'
     dest.mkdir(exist_ok=True)
     print_face(stem,dest/('3a_梦中情人-冒险卡.png' if stem=='3a' else '3b_梦中情人-剧情卡.png'))
     shutil.copyfile(next(dest.glob(stem+'_*.png')),out/'art'/(stem+'.png'))
+
 for name,obj in [('manifest',pack),('text',labels)]:
     (out/(name+'.json')).write_text(json.dumps(obj,ensure_ascii=False,indent=1 if name=='text' else None,separators=(',',':'))+'\n',encoding='utf8')
-with zipfile.ZipFile(root/'Marilyn-0.1.25-base.zip','w',zipfile.ZIP_DEFLATED) as z:
+with zipfile.ZipFile(output/'Marilyn-0.1.26-base.zip','w',zipfile.ZIP_DEFLATED) as z:
     members={'manifest.json','text.json',pack['wasm']}|{c[k] for c in pack['cards'] for k in ['art','artBack','portrait'] if k in c}
     for filename in sorted(members):
         info=zipfile.ZipInfo(filename)

@@ -10,6 +10,8 @@ from test_marilyn import game, play, start, inv, choices, asset, enemy, dream, t
 def badges(g):
     return [e for e in g['gameEntities']['events'].values() if e['cardCode'].startswith('c:marilyn:09')]
 
+from test_marilyn import stock, seed
+
 class Presentation(rules.Presentation):
     def test_survival_technique(self):
         # The visual build intentionally has one proxy, unlike the counter-only build.
@@ -35,7 +37,8 @@ class Presentation(rules.Presentation):
                     b['snapshot']['queue'].insert(0,msg)
                     end=game(play(b,[0]))
                     self.assertFalse(badges(end))
-                    self.assertEqual(tokens(host(end))['custom:'+role],1)
+                    if kind=='Asset':self.assertEqual(rules.stock(end),{})
+                    else:self.assertEqual(tokens(host(end))['custom:'+role],1)
                     self.assertFalse(any(c['cardCode'].startswith('c:marilyn:09') for c in inv(end)['discard']))
 
 

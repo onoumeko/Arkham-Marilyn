@@ -1,17 +1,18 @@
 """Build the release with visual markers and zone-change protection."""
 from pathlib import Path
-import json, shutil, zipfile
+import os, json, shutil, zipfile
 from badge_guard import apply as protect_badges
-from rules import t, push, cond, q, query, icons, roles, keys, english
+from rules import codes, ally_change, t, push, cond, q, query, icons, roles, keys, english
 root=Path(__file__).resolve().parent
-if json.loads((root/'mods/marilyn/manifest.json').read_bytes())['version']!='0.1.25':
-    raise SystemExit('0.1.25 experiment requires base version 0.1.25')
-out=root/'visual-mods'/'marilyn'
-shutil.copytree(root/'mods'/'marilyn',out,dirs_exist_ok=True)
+output=Path(os.environ.get('ARKHAM_OUTPUT',root))
+if json.loads((output/'mods/marilyn/manifest.json').read_bytes())['version']!='0.1.26':
+    raise SystemExit('0.1.26 experiment requires base version 0.1.26')
+out=output/'visual-mods'/'marilyn'
+shutil.copytree(output/'mods'/'marilyn',out,dirs_exist_ok=True)
 
 shutil.copyfile(root/'portrait-framed.png',out/'art/portrait.png')
 pack=json.loads((out/'manifest.json').read_bytes())
-codes={key:f':marilyn:{i:03d}' for i,key in enumerate(keys,91)}
+
 def badge(op,host,code):
     key=host['contents']
     at=t('AttachedToAsset',[key,None]) if host['tag']=='AssetTarget' else t('AttachedToEnemy',key)
@@ -34,10 +35,14 @@ def decorate(value):
             if msg.get('tag')!='TokenMessage':continue
             inner=msg['contents']
             if inner['tag'] in ('PlaceTokens_','RemoveTokens_') and inner['contents'][2] in codes:
+                if inner['contents'][1]==t('AssetTarget','$dest'):
+                    steps[-1]=ally_change(inner['tag'],inner['contents'][2])
+                elif inner['contents'][1]['tag']=='AssetTarget':
+                    steps.pop()
                 steps.extend(badge(inner['tag'],inner['contents'][1],codes[inner['contents'][2]]))
         value[:]=steps
 decorate(pack['cards'])
-pack['version']='0.1.25'
+pack['version']='0.1.26'
 repo='https://github.com/onoumeko/Arkham-Marilyn'
 pack['about']=dict(zh='丽莲·莫特森｜组牌时选择专属支援，开局自动加入，战役中固定。规则与问题反馈 '+repo+'/issues',
                    en='Marilyn | Choose a campaign signature at deck creation. Report issues at '+repo+'/issues')
@@ -58,6 +63,6 @@ for key,icon,role,title in zip(keys,icons,roles,english):
         text='移动到非弱点卡牌上时，可以横置或重整该卡牌。\n'+effects[roles.index(role)]),
         **{'def':dict(unique=False,classSymbols=['Neutral'],cardTraits=[])}))
 (out/'manifest.json').write_text(json.dumps(pack,ensure_ascii=False,separators=(',',':')),encoding='utf8')
-with zipfile.ZipFile(root/'Marilyn-0.1.25-badge.zip','w',zipfile.ZIP_DEFLATED) as z:
+with zipfile.ZipFile(output/'Marilyn-0.1.26-badge.zip','w',zipfile.ZIP_DEFLATED) as z:
     for name in sorted({'manifest.json','text.json',pack['wasm']}|{c[k] for c in pack['cards'] for k in ['art','artBack','portrait'] if k in c}):
         z.write(out/name,name)

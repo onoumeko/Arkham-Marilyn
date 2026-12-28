@@ -13,16 +13,18 @@ def shown(c):
 def inventory(b):
     return sorted((x['chaosTokenId'],x['chaosTokenFace']) for x in bag(game(b))['chaosTokens'])
 
+from test_marilyn import stock, seed
+
 class GroupDraw(unittest.TestCase):
     def test_effective_faces(self):
         b=fixture('marilyn-group')
         c=draw(b)
         self.assertEqual(shown(c),['ElderSign','AutoFail','ElderSign'])
-        self.assertEqual(tokens(dream(game(c)))['custom:告密者'],1)
+        self.assertEqual(stock(game(c))['custom:告密者'],1)
         for index in (0,2):
             g=game(play(c,[index,0,0]))
             self.assertEqual(tokens(enemy(g))['Damage'],3)
-            self.assertEqual(tokens(dream(g))['custom:告密者'],1)
+            self.assertEqual(stock(g)['custom:告密者'],1)
         for path in [[0,0,1],[2,0,1],[1,0],[0,0,0,0],[2,0,0,0]]:
             with self.subTest(path=path):
                 a=play(c,path)
@@ -38,17 +40,17 @@ class GroupDraw(unittest.TestCase):
             self.assertEqual(shown(c),['ElderSign']*2+['Skull']*(count-1))
             d=dream(game(c))
             self.assertTrue(d['flipped'])
-            self.assertEqual(tokens(d)['custom:绯闻'],1)
-            self.assertEqual(tokens(d)['custom:献身者'],3)
+            self.assertFalse(tokens(d))
+            self.assertEqual(stock(game(c))['custom:献身者'],3)
             self.assertEqual(inventory(play(c,[0,0,1])),inventory(b))
 
     def test_back_or_no_symbols(self):
         for back in [True,False]:
             b=fixture('marilyn-group')
             if back:
-                dream(game(b)).update(flipped=True,tokens=[['custom:绯闻',1]])
+                dream(game(b))['flipped']=True
             else:
                 for x in bag(game(b))['chaosTokens']:x['chaosTokenFace']='Zero'
             c=draw(b)
             self.assertEqual(shown(c),['ElderSign','AutoFail','Tablet'] if back else ['Zero']*3)
-            self.assertEqual(tokens(dream(game(c))),tokens(dream(game(b))))
+            self.assertEqual(stock(game(c)),stock(game(b)))

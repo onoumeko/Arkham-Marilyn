@@ -10,6 +10,8 @@ def menu(b):
     j=next(j for j,x in enumerate(choices(b)) if x.get('ability',{}).get('cardCode')=='c:marilyn:002')
     return play(b,[j])
 
+from test_marilyn import stock, seed
+
 class Reference(unittest.TestCase):
     def test_campaign_setup(self):
         for i,face in enumerate(['Skull','Cultist','Tablet','ElderThing']):
@@ -38,7 +40,7 @@ class Reference(unittest.TestCase):
             g=game(b)
             ref=asset(g,'c:marilyn:003')
             ref['metaMap']={'signature':['Skull','Cultist','Tablet','ElderThing'][i]}
-            dream(g).update(flipped=True,tokens=[['custom:绯闻',1],['custom:追随者',1]])
+            seed(g,{'custom:追随者':1},True)
             for x in bag(g)['chaosTokens'][1:]:x['chaosTokenFace']='Zero'
             bag(g)['forceDraw']=['ElderThing','Zero']
             b=play(b,[])
@@ -57,20 +59,24 @@ class Reference(unittest.TestCase):
         b=play(ghoul('追随者'),[1,1])
         g=game(b)
         enemy(g).update(tokens=[['custom:追随者',1]],exhausted=True)
-        asset(g)['tokens'].append(['custom:追随者',1])
-        dream(g).update(flipped=True,tokens=[['custom:绯闻',1],['custom:追随者',1]])
+        dream(g)['metaMap']['ally0']=dict(host=asset(g)['id'],role='custom:追随者')
+        seed(g,{'custom:追随者':1},True)
+        inv(g)['remainingActions']=5
+        b=play(b,[0])
+        g=game(b)
         c=menu(b)
         self.assertEqual(len(labels(c)),3)
         for zone,fn in [('dream',dream),('ally',asset),('enemy',enemy)]:
             a=game(play(c,['$mod.marilyn.remove'+zone+'1']))
             self.assertEqual(inv(a)['remainingActions'],inv(g)['remainingActions']-1)
             self.assertTrue(dream(a)['flipped'])
-            for dest in [asset,dream,enemy]:
-                self.assertEqual(tokens(dest(a)).get('custom:追随者',0),int(fn!=dest))
+            self.assertEqual(bool(dream(a)['metaMap'].get('ally0')),fn!=asset)
+            for dest in [dream,enemy]:
+                self.assertEqual((stock(a) if dest==dream else tokens(dest(a))).get('custom:追随者',0),int(fn!=dest))
 
     def test_last_token_off_dream(self):
         b=host('Cultist')
-        dream(game(b)).update(flipped=True,tokens=[['custom:绯闻',1]])
+        dream(game(b))['flipped']=True
         self.assertEqual(len(slots(game(b))),2)
         a=play(menu(b),['$mod.marilyn.removeally1'])
         self.assertFalse(events(a))
@@ -83,7 +89,7 @@ class Reference(unittest.TestCase):
             b=play(ghoul(role),[1,1])
             g=game(b)
             enemy(g).update(tokens=[['custom:'+role,1]],exhausted=True)
-            dream(g).update(flipped=True,tokens=[['custom:绯闻',1]])
+            seed(g,{},True)
             a=game(play(menu(b),['$mod.marilyn.removeenemy'+str(index)]))
             self.assertNotIn('custom:'+role,tokens(enemy(a)))
             self.assertFalse(dream(a)['flipped'])
@@ -91,14 +97,16 @@ class Reference(unittest.TestCase):
     def test_two_allies(self):
         b=start()
         g=game(b)
-        dream(g).update(flipped=True,tokens=[['custom:绯闻',1]])
+        dream(g)['flipped']=True
         first,second=asset(g),asset(g,'c05158')
         second.update(cardCode='c04197',originalCardCode='c04197')
-        for host_card in [first,second]:
-            host_card['tokens'].append(['custom:告密者',1])
+        for i,host_card in enumerate([first,second]):
+            dream(g)['metaMap'][f'ally{i}']=dict(host=host_card['id'],role='custom:告密者')
+        inv(g)['remainingActions']=5
+        b=play(b,[0])
         c=play(menu(b),['$mod.marilyn.removeally2'])
         self.assertEqual({x['target']['contents'] for x in choices(c)},{first['id'],second['id']})
         for j,x in enumerate(choices(c)):
             a=game(play(c,[j]))
-            for h in [first,second]:
-                self.assertEqual('custom:告密者' in tokens(a['gameEntities']['assets'][h['id']]),x['target']['contents']!=h['id'])
+            for i,h in enumerate([first,second]):
+                self.assertEqual(bool(dream(a)['metaMap'].get(f'ally{i}')),x['target']['contents']!=h['id'])

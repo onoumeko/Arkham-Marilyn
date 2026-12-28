@@ -11,11 +11,13 @@ def prepare(copy=True):
     i=inv(g)
     i['tokens'][-1]=['Resource',9]
     i['remainingActions']=4
-    dream(g)['tokens']=[['custom:追随者',2]]
+    seed(g,{'custom:追随者':2})
     for card in [i['hand'][0]['contents']]+(i['discard'][:1] if copy else []):
         card.update(cardCode='c01018',originalCardCode='c01018')
         g['gameCards'][card['id']]['contents']=card
     return play(b,[3])
+
+from test_marilyn import stock, seed
 
 class Charm(unittest.TestCase):
     def test_reaction_only(self):

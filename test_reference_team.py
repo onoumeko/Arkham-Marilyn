@@ -1,6 +1,7 @@
 """Two-player native tests. Force draw order only, preserving real bag tokens."""
 from test_signature import multiplayer,decks,faces,engine,game,labels,play,t,physical,Counter,uuid,copy
 from engine import choices
+from test_deal import seed,stock
 def create(sc,index):
  players=[str(uuid.uuid4()) for _ in range(2)]
  other=dict(id=223,investigator_code='01001',investigator_name='Roland',name='Roland',slots={'01006':1,'01007':1,**{f'01{n:03d}':2 for n in range(16,31)}})
@@ -38,8 +39,8 @@ def asset(b,code):
 def test(b,index,location,draw,expected,value,back=False):
  b=copy.deepcopy(b)
  assert asset(b,'c:marilyn:003')['metaMap']['signature']==faces[index]
- if back:asset(b,'c:marilyn:002').update(flipped=True,tokens=[['custom:绯闻',1],['custom:追随者',1]])
- before=asset(b,'c:marilyn:002')['tokens']
+ if back:seed(game(b),{'custom:追随者':1},True)
+ before=stock(game(b))
  original=ids(b)
  b=play(b,[next(i for i,c in enumerate(choices(b)) if c['investigatorId']=='c01001')])
  p=game(b)['gameEntities']['investigators']['c01001']['playerId']
@@ -61,7 +62,7 @@ def test(b,index,location,draw,expected,value,back=False):
  assert g['gameSkillTestResults']['skillTestResultsChaosTokensValue']==value,g['gameSkillTestResults']
  b=play(b,[(p,'SkillTestApplyResultsButton')])
  assert ids(b)==original and not bag(b)['setAsideChaosTokens'] and not any(rows for _,rows in bag(b)['pendingRequests'])
- assert asset(b,'c:marilyn:002')['tokens']==before
+ assert stock(game(b))==before
  print('PASS',location,'Roland',expected,value,'back' if back else 'front','bag restored')
 
 for seat in (0,1):

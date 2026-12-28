@@ -1,7 +1,23 @@
 """Local NTZ Study snapshots. Choices are zero-based and tied to these fixtures."""
 import json
 import unittest
-from engine import fixture, game, labels, play, tag, choices
+import engine
+from engine import game, labels, play, tag, choices
+
+def fixture(name):
+    # Adapt only in-memory test boards for the Deal candidate, never player saves.
+    save=engine.fixture(name)
+    old='rules-be647444af93669f86a135720f60a0c44ebb232eb0fe9e66b15498ed9d945690'
+    candidate=getattr(engine,'test_packs',{}).get('marilyn')
+    if name.startswith('marilyn-') and candidate:
+        for m in save['mods']:
+            if m['id']=='marilyn' and m['sha256']==old:
+                m['sha256']=candidate
+    if name=="marilyn-group":
+        g=game(save)
+        old=dict(dream(g)["tokens"])
+        seed(g,old,dream(g)["flipped"])
+    return save
 
 IID = 'c:marilyn:041'
 ROLES = dict(Cultist='追随者', Tablet='告密者', Skull='献身者', ElderThing='神秘人')
@@ -39,18 +55,51 @@ def start(face=None, card=None, seq=18):
             token['chaosTokenFace']=face
     return save
 
+from functools import lru_cache
+from collections import Counter
+import copy, uuid
+BADGES={f'c:marilyn:0{91+i}':'custom:'+r for i,r in enumerate(['献身者','追随者','告密者','神秘人'])}
+
+def attached(g):
+    host=tag("AttachedToAsset",[dream(g)["id"],None])
+    return [e for e in g["gameEntities"]["events"].values()
+            if e["cardCode"] in BADGES and e["placement"]==host]
+
+def stock(g):
+    assert not any(k.startswith("custom:") for k in tokens(dream(g)))
+    return dict(Counter(BADGES[e["cardCode"]] for e in attached(g)))
+
+@lru_cache(maxsize=1)
+def template():
+    g=game(play(start("Skull"),[5,0,1]))
+    return attached(g)[0]
+
+def seed(g,counts,back=False):
+    """Supply real event instances on synthetic boards only."""
+    a=dream(g)
+    a.update(flipped=back,tokens=[])
+    events=g["gameEntities"]["events"]
+    for e in attached(g):
+        del events[e["id"]]
+    for code,key in BADGES.items():
+        for _ in range(counts.get(key,0)):
+            e=copy.deepcopy(template())
+            e.update(id=str(uuid.uuid4()),cardId=str(uuid.uuid4()),cardCode=code,
+                     originalCardCode=code,placement=tag("AttachedToAsset",[a["id"],None]))
+            events[e["id"]]=e
+
 def ghoul(role):
     save=start()
     g=game(save)
     g['gameMode']['That']['encounterDeck'].sort(key=lambda x:x['cardCode']!='c01160')
-    dream(g)['tokens']=[['custom:'+role,1]]
+    seed(g,{'custom:'+role:1})
     return play(save,[0,0,1,1,1,0])
 
 def full_slots():
     save=start('Cultist','01018')
     g=game(save)
     inv(g)['tokens'][-1]=['Resource',8]
-    dream(g)['tokens']=[['custom:追随者',1]]
+    seed(g,{'custom:追随者':1})
     return play(save,[5,0,0,2,2])
 
 def assert_bag(before, after):
@@ -70,18 +119,18 @@ class Chaos(unittest.TestCase):
             with self.subTest(face=face):
                 g=game(play(start(face,seq=14),[1,4]))
                 self.assertEqual(tokens(inv(g))['Resource'],6)
-                self.assertEqual(tokens(dream(g)),{'custom:'+role:1})
+                self.assertEqual(stock(g),{'custom:'+role:1})
                 self.assertEqual(g['gameSkillTest']['result']['contents'][-1],2)
                 b=start(face)
                 g=game(play(b,[5,0,1]))
                 self.assertEqual(tokens(inv(g))['Resource'],3)
-                self.assertEqual(tokens(dream(g)),{'custom:'+role:1})
+                self.assertEqual(stock(g),{'custom:'+role:1})
                 assert_bag(game(b),g)
 
     def test_ordinary(self):
         for face in ['AutoFail','Zero','ElderSign']:
             g=game(play(start(face,seq=14),[1,4]))
-            self.assertFalse(tokens(dream(g)))
+            self.assertFalse(stock(g))
             self.assertEqual(tokens(inv(g))['Resource'],6 if face=='ElderSign' else 5)
             self.assertEqual(labels(play(start(face),[5]))[0],
                              '$label.doNothing' if face=='AutoFail' else '$label.stop')
@@ -90,24 +139,24 @@ class Chaos(unittest.TestCase):
         b=start()
         g=game(play(b,[5,1,0,1,1]))
         self.assertEqual(tokens(inv(g))['Resource'],4)
-        self.assertEqual(tokens(dream(g)),{'custom:追随者':1})
+        self.assertEqual(stock(g),{'custom:追随者':1})
         assert_bag(game(b),g)
 
     def test_fourth_then_back(self):
         for back in (False,True):
             b=start('Skull',seq=14)
             d=dream(game(b))
-            d.update(flipped=back,tokens=[['custom:追随者',3]]+([['custom:绯闻',1]] if back else []))
+            seed(game(b),{'custom:追随者':3},back)
             g=game(play(b,[1,4]))
             self.assertTrue(dream(g)['flipped'])
             self.assertEqual(tokens(inv(g))['Resource'],5 if back else 6)
-            self.assertEqual(tokens(dream(g)).get('custom:献身者',0),int(not back))
+            self.assertEqual(stock(g).get('custom:献身者',0),int(not back))
 
     def test_turn_end(self):
         b=start('Cultist')
         mid=play(b,[5,1,1,1,1,0])
         assert_bag(game(b),game(mid))
-        self.assertEqual(tokens(dream(game(mid)))['custom:追随者'],4)
+        self.assertEqual(stock(game(mid))['custom:追随者'],4)
         g=game(play(mid,[0,0,1,0,0,0,0,0,0]))
         self.assertEqual(tokens(inv(g)).get('Resource',0),0)
         self.assertEqual(tokens(inv(g))['Horror'],4)
@@ -125,9 +174,9 @@ class Events(unittest.TestCase):
                 self.assertNotIn('$label.cancelRevelationEffect',labels(end))
                 if face in ROLES:
                     self.assertTrue(dream(g)['flipped'])
-                    self.assertEqual(tokens(dream(g))['custom:'+ROLES[face]],4)
+                    self.assertEqual(stock(g)['custom:'+ROLES[face]],4)
                 elif face:
-                    self.assertFalse(tokens(dream(g)))
+                    self.assertFalse(stock(g))
                 self.assertEqual(sum(x['cardCode']=='c07031' for x in inv(g)['discard']),1)
                 assert_bag(game(b),g)
 
@@ -135,12 +184,12 @@ class Events(unittest.TestCase):
         for n in (3,4):
             mid=play(start('Cultist','07031'),WARD[:-1])
             d=dream(game(mid))
-            d.update(flipped=n==4,tokens=[['custom:献身者',n]]+([['custom:绯闻',1]] if n==4 else []))
+            seed(game(mid),{'custom:献身者':n},n==4)
             end=play(mid,[1])
             self.assertEqual(labels(end),['$label.cancelRevelationEffect' if n==3 else '$label.noMatchingTokens'])
             d=dream(game(end))
             self.assertTrue(d['flipped'])
-            self.assertEqual(tokens(d).get('custom:追随者',0),4-n)
+            self.assertEqual(stock(game(end)).get('custom:追随者',0),4-n)
             assert_bag(game(mid),game(play(end,[0])))
 
     def test_ward_mixed(self):
@@ -152,7 +201,7 @@ class Events(unittest.TestCase):
             by_id[t['chaosTokenId']]['chaosTokenFace']=face
         mid=play(b,WARD)
         self.assertEqual(labels(mid),['$label.cancelRevelationEffect'])
-        self.assertEqual(tokens(dream(game(mid))),{'custom:'+r:1 for r in [*ROLES.values(),'绯闻']})
+        self.assertEqual(stock(game(mid)),{'custom:'+r:1 for r in ROLES.values()})
         assert_bag(game(b),game(play(mid,[0])))
 
     def test_recharge(self):
@@ -166,13 +215,13 @@ class Events(unittest.TestCase):
         for card,path,n in [('60416',[2,0],3),('60415',[2,0,0,0,0,0],1)]:
             b=start('Tablet',card)
             g=game(play(b,path))
-            self.assertEqual(tokens(dream(g)),{'custom:告密者':n})
+            self.assertEqual(stock(g),{'custom:告密者':n})
             self.assertEqual(tokens(inv(g))['Resource'],9 if n==3 else 2)
             assert_bag(game(b),g)
 
     def test_seal_physical_token(self):
         g=game(play(start('Tablet','04199'),[2]))
-        self.assertEqual(tokens(dream(g)),{'custom:告密者':1})
+        self.assertEqual(stock(g),{'custom:告密者':1})
         self.assertEqual(len(bag(g)['chaosTokens']),17)
         event=next(iter(g['gameEntities']['events'].values()))
         self.assertEqual(event['sealedChaosTokens'][0]['chaosTokenFace'],'Tablet')
@@ -185,12 +234,13 @@ class Transfer(unittest.TestCase):
                 asset(game(b))['tokens']=[['Doom',1]]
                 end=play(b,TRANSFER+{'Skull':[0,1],'ElderThing':[0]}.get(face,[]))
                 g=game(end)
-                self.assertFalse(tokens(dream(g)))
+                self.assertFalse(stock(g))
                 if face=='Skull':
                     self.assertIsNone(asset(g))
                     self.assertNotIn('Horror',tokens(inv(g)))
                 else:
-                    self.assertEqual(tokens(asset(g))['custom:'+role],1)
+                    self.assertNotIn('custom:'+role,tokens(asset(g)))
+                    self.assertEqual(dream(g)['metaMap']['ally0'],dict(host=asset(g)['id'],role='custom:'+role))
                     self.assertFalse(asset(g)['exhausted'])
                     self.assertEqual(len(slots(g)),2 if face=='Cultist' else 1)
                     self.assertEqual(tokens(inv(g)).get('Clue',0),int(face=='Tablet'))
@@ -232,7 +282,7 @@ class Leave(unittest.TestCase):
                     b=deepcopy(base)
                     g=game(b)
                     if back:
-                        dream(g).update(flipped=True,tokens=[['custom:绯闻',1]])
+                        dream(g)['flipped']=True
                     host=asset(g)['id']
                     dest=tag('AssetTarget',host)
                     src=tag('InvestigatorSource',IID)
@@ -252,7 +302,7 @@ class Leave(unittest.TestCase):
                 with self.subTest(role=role,remain=remain):
                     b=play(ghoul(role),[0,0,1,0]+([0] if role=='献身者' else []))
                     g=game(b)
-                    dream(g).update(flipped=True,tokens=[['custom:绯闻',1]]+([['custom:追随者',1]] if remain else []))
+                    seed(g,{'custom:追随者':remain},True)
                     msg=tag('Discard',[IID,tag('InvestigatorSource',IID),tag('EnemyTarget',enemy(g)['id'])])
                     b['snapshot']['queue'].insert(0,msg)
                     g=game(play(b,[0,0]))
@@ -264,25 +314,25 @@ class Leave(unittest.TestCase):
 class AbilityLimits(unittest.TestCase):
     def test_front_no_remove(self):
         b=start()
-        dream(game(b))['tokens']=[['custom:献身者',2]]
+        seed(game(b),{'custom:献身者':2})
         options=choices(play(b,[]))
         self.assertFalse(any(x.get('ability',{}).get('cardCode')=='c:marilyn:002' for x in options))
 
     def test_back_action_only(self):
         for n in (1,2):
             b=start()
-            dream(game(b)).update(flipped=True,tokens=[['custom:绯闻',1],['custom:追随者',n]])
+            seed(game(b),{'custom:追随者':n},True)
             end=game(play(b,[6,'$mod.marilyn.removedream1']))
             self.assertEqual(inv(end)['remainingActions'],0)
-            self.assertEqual(tokens(dream(end)).get('custom:追随者',0),n-1)
+            self.assertEqual(stock(end).get('custom:追随者',0),n-1)
             self.assertEqual(dream(end)['flipped'],n>1)
 
     def test_transfer_phase(self):
         # Two eligible targets and two tokens. Neither shortage can mask a broken limit.
         b=ghoul('追随者')
-        dream(game(b))['tokens'][0][1]=2
+        seed(game(b),{'custom:追随者':2})
         b=play(b,[1,0,0,1,0])
-        self.assertEqual(tokens(dream(game(b))),{'custom:追随者':1})
+        self.assertEqual(stock(game(b)),{'custom:追随者':1})
         self.assertEqual(tokens(enemy(game(b)))['custom:追随者'],1)
         self.assertEqual(game(b)['gamePhase'],'InvestigationPhase')
         self.assertFalse(any(x.get('ability',{}).get('cardCode')==IID for x in choices(b)))
@@ -290,8 +340,8 @@ class AbilityLimits(unittest.TestCase):
         self.assertEqual(game(b)['gamePhase'],'EnemyPhase')
         self.assertEqual(choices(b)[0]['ability']['cardCode'],IID)
         b=play(b,[0,0,0,2])
-        self.assertFalse(tokens(dream(game(b))))
-        self.assertEqual(tokens(asset(game(b)))['custom:追随者'],1)
+        self.assertFalse(stock(game(b)))
+        self.assertEqual(dream(game(b))['metaMap']['ally0']['role'],'custom:追随者')
 
 class Presentation(unittest.TestCase):
     @staticmethod
@@ -302,7 +352,7 @@ class Presentation(unittest.TestCase):
         original=start()
         b=play(original,[5])
         self.assertEqual(self.faces(b),['ElderSign'])
-        self.assertEqual(tokens(dream(game(b))),{'custom:追随者':1})
+        self.assertEqual(stock(game(b)),{'custom:追随者':1})
         self.assertEqual(labels(b),['$label.stop','$label.drawAnotherToken'])
         b=play(b,[1])
         # Creating visual proxies uses the core RNG. Compare to the physical
@@ -334,7 +384,7 @@ class Presentation(unittest.TestCase):
                     self.assertEqual(bag(g)['setAsideChaosTokens'][0]['chaosTokenId'],physical['chaosTokenId'])
                     self.assertEqual(physical['chaosTokenFace'],face)
                     self.assertEqual(physical['chaosTokenId'],g['gameFocusedChaosTokens'][0]['chaosTokenId'])
-                    self.assertEqual(tokens(dream(g)),{'custom:'+ROLES[face]:1})
+                    self.assertEqual(stock(g),{'custom:'+ROLES[face]:1})
                 else:
                     self.assertFalse(self.faces(b))
                 done=play(b,[0])
@@ -359,5 +409,5 @@ class Presentation(unittest.TestCase):
         n=next(i for i,x in enumerate(choices(b)) if x.get('ability',{}).get('cardCode')=='c05155')
         b=play(b,[n,0,1])
         self.assertFalse(game(b)['gameEntities']['events'])
-        self.assertEqual(tokens(dream(game(b))),{'custom:献身者':1})
+        self.assertEqual(stock(game(b)),{'custom:献身者':1})
         self.assertFalse(any(x.get('ability',{}).get('cardCode')=='c10123' for x in choices(b)))

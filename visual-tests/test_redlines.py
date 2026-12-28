@@ -56,6 +56,8 @@ def records(value):
     elif isinstance(value,list):
         for item in value: yield from records(item)
 
+from test_marilyn import stock
+
 class RedLines(unittest.TestCase):
     def clean(self,b):
         g=game(b)
@@ -157,10 +159,17 @@ class RedLines(unittest.TestCase):
                 with self.subTest(face=face,op=op):
                     a=inject(b,tag(op,args),tag('ShuffleDiscardBackIn',IID))
                     self.assertFalse(events(a))
-                    self.assertEqual(tokens(dream(game(a))),tokens(dream(game(b))))
+                    self.assertEqual(stock(game(a)),{})
                     self.closed(b,a)
-                    self.assertEqual(Counter(x['id'] for x in inv(game(a))['deck']),
-                                     Counter(x['id'] for x in inv(game(b))['deck']+inv(game(b))['discard']))
+                    # Without a remaining badge the fast window closes and upkeep draws a card.
+                    before,after=inv(game(b)),inv(game(a))
+                    drawn=Counter(c['contents']['id'] for c in after['hand'])
+                    drawn.subtract(c['contents']['id'] for c in before['hand'])
+                    self.assertEqual(sum(drawn.values()),1)
+                    self.assertTrue(all(n>=0 for n in drawn.values()))
+                    self.assertFalse(after['discard'])
+                    self.assertEqual(Counter(x['id'] for x in after['deck'])+drawn,
+                                     Counter(x['id'] for x in before['deck']+before['discard']))
 
     def test_07_enemy_departs_and_reshuffle(self):
         for face,role in ROLES.items():
@@ -202,7 +211,7 @@ class RedLines(unittest.TestCase):
                 def holdings(state):
                     return Counter(c['id'] for c in state['deck']+state['discard']+[h['contents'] for h in state['hand']])
                 self.assertEqual(holdings(i),holdings(j))
-                self.assertEqual(tokens(dream(game(b))),tokens(dream(game(a))))
+                self.assertEqual(stock(game(b)),stock(game(a)))
 
     def test_09_repeated_draws(self):
         for face in ROLES:

@@ -1,11 +1,12 @@
 """Derive symbol coverage from a local catalog. No live game access required."""
+import os
 import json
 import re
 from collections import defaultdict
 from pathlib import Path
 
 from workspace import COMMON
-DEFAULT_DB = COMMON/'arkham-db/1.0.5/assets/build-data/cards-zh-cn.json'
+DEFAULT_DB = Path(os.environ.get('ARKHAM_DB',COMMON/'arkham-db/1.0.5'))/'assets/build-data/cards-zh-cn.json'
 SYMBOLS = ('skull', 'cultist', 'tablet', 'elder_thing')
 ICON = re.compile(r'\[(skull|cultist|tablet|elder_thing)\]', re.I)
 ROW = re.compile(r'^\s*(?:<b>)?\[(?:skull|cultist|tablet|elder_thing)\]', re.I|re.M)
@@ -32,6 +33,12 @@ def analyze(rows):
         if codes:
             missing[i] = codes
     return missing, sorted(found.keys()-usable.keys())
+
+def independent_agendas(path=DEFAULT_DB):
+    """Per-group global thresholds exclude contributions from other cards."""
+    rows=json.loads(Path(path).read_bytes())['data']['all_card']
+    return sorted({'c'+row['code'] for row in rows if row.get('type_code')=='agenda'
+                   and '全局毁灭阈值' in (row.get('text') or '')})
 
 def read_index(path=DEFAULT_DB):
     rows = json.loads(Path(path).read_bytes())['data']['all_card']

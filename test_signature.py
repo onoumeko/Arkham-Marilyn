@@ -1,5 +1,5 @@
 from pathlib import Path
-import sys,json,uuid,subprocess,tempfile,copy
+import os,sys,json,uuid,subprocess,tempfile,copy
 root=Path(__file__).resolve().parent
 sys.path[:0]=[str(root.parents[1]/'common/arkham-lab')]
 import lab,engine
@@ -7,7 +7,7 @@ from rules import t,faces
 from engine import game,labels,play
 iid='c:marilyn:041'
 import zipfile
-package=root/'Marilyn-0.1.25-badge.zip'
+package=Path(os.environ.get('ARKHAM_PACKAGE',root/'Marilyn-0.1.26-badge.zip'))
 with zipfile.ZipFile(package) as zip_file:
  manifest=json.loads(zip_file.read('manifest.json'))
  assert 'compatSha256' not in manifest
@@ -18,13 +18,13 @@ with tempfile.TemporaryDirectory() as td:
  w=Path(td)/'input.json'
  w.write_text(json.dumps(data),'utf8')
  dest=Path(td)/'decks.json'
- subprocess.run(['node',str(root/'test-decks.cjs'),str(Path.home()/'Desktop/ArkhamUI-New-win64/game/assets'),str(w),str(dest)],check=True)
+ subprocess.run(['node',str(root/'test-decks.cjs'),str(Path(os.environ.get('ARKHAM_DB',root.parents[1]/'common/arkham-db/1.0.5'))/'assets'),str(w),str(dest)],check=True)
  decks=json.loads(dest.read_bytes())
 from collections import Counter
 
-def begin(deck,scenario=False):
+def begin(deck,scenario=False,code='c01104'):
  pid=str(uuid.uuid4())
- mode={'scenario':'c01104'} if scenario else {'campaign':'01'}
+ mode={'scenario':code} if scenario else {'campaign':'01'}
  session=engine.call('create',gameId=str(uuid.uuid4()),request=dict(seed=123,difficulty='Standard',playerCount=1,players=[pid],**mode))['session']
  try:
   v=engine.call('export',session=session)['save']

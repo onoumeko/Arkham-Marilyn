@@ -26,18 +26,29 @@ titles=['献身者 · 伤害与治疗','追随者 · 盟友槽位','告密者 ·
 english=['Devotee · Damage and heal','Follower · Ally slot','Informant · Discover a clue','Stranger · Remove doom']
 keys=['custom:'+x for x in roles]
 kinds=['asset','enemy']
-def has(k,key):return t('AssetWithTokens',[positive,key]) if k=='asset' else t('EnemyWithToken',key)
+def mark_modifier(role):return t('MetaModifier',{'marilynRole':role})
+def tagged(role):return t('AssetWithModifier',mark_modifier(role))
+# A badge on Dream is the mark. Count only this host, never a same-code
+# event attached to an ally/enemy or sitting elsewhere.
+codes={key:f':marilyn:{i:03d}' for i,key in enumerate(keys,91)}
+def attached_badge(key, host):
+    return t('EventMatches',[t('EventIs','c'+codes[key]),
+        t('EventWithPlacement',t('AttachedToAsset',[host,None]))])
+def stock(key,n):
+    return t('AssetWithModifier',t('MetaModifier',{'dreamKey':key,'stock':n}))
+def has(k,key):
+    if k=='enemy':return t('EnemyWithToken',key)
+    return t('AssetOneOf',[tagged(key)]+[stock(key,n) for n in range(1,5)])
 def marked(k):return t(k.title()+'OneOf',[has(k,x) for x in keys])
-# Enemy token:<name> projections are unsupported by core 1.0.3.
-# The transfer rule permits exactly one infatuation per enemy.
-def total():return {'add':[count('asset',t('AnyAsset'),x) for x in keys]+
-                          [dict(query=q('enemy',marked('enemy')),mode='count')]}
+def amount(m):return dict(query=q('asset',m),mode='count')
+def external_marks():
+    return [amount(tagged(x)) for x in keys]+[dict(query=q('enemy',marked('enemy')),mode='count')]
+def total():
+    return {'add':[{'multiply':[n,amount(stock('total',n))]} for n in range(1,5)]+external_marks()}
 def xstep():return let('n',total())
-scandal='custom:绯闻'
+scandal=stock('back',1)
 def turn_over(to_back,id='$id'):
-    dest=target('asset',id)
-    return [token('Place' if to_back else 'Remove',dest,scandal),
-            {'flipAsset':{'investigator':'$iid','target':dest}}]
+    return [{'flipAsset':{'investigator':'$iid','target':target('asset',id)}}]
 def chooser(k,m,steps):
     return option('pick'+k,{'asset':'选择支援','enemy':'选择敌人','location':'选择地点','treachery':'选择诡计','investigator':'选择调查员','event':'选择事件'}[k],
                   'Choose '+k,steps,query=q(k,m),bind='dest')
@@ -79,7 +90,7 @@ take=[]
 for i,key in enumerate(keys):
     # Native token art varies by platform. Show exact stock next to the role in the menu.
     for n in range(1,5):
-        exact=t('AssetWithTokens',[t('EqualTo',t('Static',n)),key])
+        exact=stock(key,n)
         take.append(option('use'+str(i)+'x'+str(n),'['+icons[i]+'] '+roles[i]+'（持有'+str(n)+'枚，移动1枚）　'+titles[i].split(' · ')[1],
             english[i]+' (move 1 of '+str(n)+')',[choose([transfer(k,i) for k in kinds])],
             criteria=t('AssetExists',match('asset',holder,exact))))
@@ -269,8 +280,8 @@ plain=append_group('$draw')
 branch=plain
 for i,f in enumerate(faces):
     branch=[cond({'eq':['$printed',f]},[xstep(),token('Place',aid,keys[i]),
-        cond({'gte':['$n',3]},[token('Place',aid,scandal),push('Flip',['$owner','$source',aid])])]+as_sign,branch)]
-row_steps.append(cond(q('asset',match('asset',own,t('AssetWithTokens',[positive,scandal]))),plain,branch))
+        cond({'gte':['$n',3]},[push('Flip',['$owner','$source',aid])])]+as_sign,branch)]
+row_steps.append(cond(q('asset',match('asset',own,scandal)),plain,branch))
 tick=[let('live',live_bag),let('diff',{'filter':{'notIn':'$live'},'of':memo('previous')}),remember('previous','$live'),
       let('size',{'count':'$diff'}),remember('drawCount','$size'),
       {'forEach':dict(over='$diff',bind='draw',steps=[remember('marilynItem','$draw')])}]
@@ -306,7 +317,7 @@ def remove():
     return [xstep(),choose(picks)]
 abilities.append(ability(dict(tag='ActionAbility',actions=[],skillTypes=None,cost=t('ActionCost',1)),
     label('clear','绯闻 · 花费1个行动移除1枚迷恋','Scandal only · Remove 1 infatuation'),[cond(back,remove())],
-    criteria=t('Criteria',[t('ControlsThis'),t('TokensOnThis',[scandal,positive]),either(marked('asset'),marked('enemy'))])))
+    criteria=t('Criteria',[t('ControlsThis'),t('AssetExists',scandal),either(marked('asset'),marked('enemy'))])))
 # The DSL schedules all four steps at once. Each tick runs after the previous
 # resource loss / horror assignment so it reads the current resource pool.
 scandal_tick='marilynScandalTick'
@@ -320,7 +331,7 @@ handlers.append({'on':'SetGlobal','global':True,'steps':[
 abilities.append(ability(forced(t('TurnEnds',['When',owner])),label('end','绯闻 · 每枚迷恋分别结算','Scandal · Resolve each infatuation'),
     [cond(back,[xstep(),cond({'eq':['$n',0]},turn_over(False))]+[
         cond({'gte':['$n',n]},[remember(scandal_tick,'$iid')]) for n in range(1,5)])],
-    criteria=t('TokensOnThis',[scandal,positive])))
+    criteria=t('AssetExists',scandal)))
 # The After window may still see the departing host. Remove its mark in
 # When, while the target is addressable, and use the pre-removal total.
 for k in kinds:
@@ -331,6 +342,45 @@ for k in kinds:
         leaving.append(cond(q(k,match(k,t(k.title()+'WithId','$dest'),has(k,key))),clear))
     abilities.append(ability(forced(t(k.title()+'LeavesPlay',['When',marked(k)])),
         label('release','移除离场卡牌上的迷恋','Remove infatuation from departing card'),leaving))
+# Each ally carries at most one mark. Keep the authoritative state on Dream,
+# independently of the removable event used as artwork.
+ally_slots = [f"ally{i}" for i in range(4)]
+def ally_change(op, role):
+    if op == "PlaceTokens_":
+        return push("SetGlobal", [target("asset","$dream"),"bindAlly",dict(host="$dest",role=role)])
+    return cond({"ne":["$dest","$id"]},[
+        cond({"eq":[field(memo(s),"host"),"$dest"]},[remember(s,None)]) for s in ally_slots])
+
+bindings=[]
+for s in reversed(ally_slots):
+    bindings=[cond({"eq":[memo(s),None]},[remember(s,"$2")],bindings)]
+    mods.append(dict(kind="asset", matcher=t("AssetWithId","$host"),
+        let=[dict(name="host",be=field(memo(s),"host")),dict(name="role",be=field(memo(s),"role"))],
+        **{"if":{"ne":["$host",None]}}, modifiers=[mark_modifier("$role")]))
+handlers.append(local_signal("bindAlly", bindings+[remember("bindAlly",None)]))
+# Sophie-style in-play asset. Do not relocate it to the threat area.
+# Expose computed amounts to other cards without storing a second counter.
+stock_expr=[dict(query=q('event',attached_badge(k,'$id')),mode='count') for k in keys]
+mods.append(dict(kind='asset',matcher=own,
+    let=[dict(name=f'held{i}',be=expr) for i,expr in enumerate(stock_expr)]+[
+        dict(name='heldTotal',be={'add':[f'$held{i}' for i in range(4)]})],
+    modifiers=[t('MetaModifier',dict(dreamKey=k,stock=f'$held{i}')) for i,k in enumerate(keys)]
+        +[t('MetaModifier',dict(dreamKey='total',stock='$heldTotal'))]))
+mods.append(dict(kind='asset',matcher=own,**{'if':back},
+    modifiers=[t('MetaModifier',dict(dreamKey='back',stock=1))]))
+# Quiet removal bypasses the standard LeavesPlay window and slot release.
+quiet=[let("iid","$owner"),let("dest",field("$0","contents"))]
+for s in ally_slots:
+    clear = [xstep()]
+    for role in keys:
+        clear.append(cond({"eq":[field(memo(s),"role"),role]},clear_one("asset",role)))
+    quiet.append(cond({"eq":[field(memo(s),"host"),"$dest"]},clear))
+handlers.append({"on":"QuietlyRemoveFromGame","global":True,"steps":[
+    cond({"eq":[field("$0","tag"),"AssetTarget"]},quiet)]})
+# Bulk removal skips the manual ability. Check the target and surviving hosts.
+handlers.append({'on':'RemoveAllAttachments','global':True,'steps':[
+    cond({'eq':['$1',aid]},[cond(back,[
+        cond({'eq':[{'add':external_marks()},0]},[let('iid','$owner')]+turn_over(False))])])]})
 dream=dict(_modifiers=mods,_abilities=abilities,_handlers=handlers)
 supports={}
 def control(tp,tip,steps):return ability(tp,tip,steps,criteria=t('ControlsThis'))
@@ -370,52 +420,88 @@ supports[6]=dict(_abilities=[control(dict(tag='ReactionAbility',window=letter_wi
     [xstep(),query('location',here,'loc'),let('shroud',{'get':'LocationShroud','kind':'location','of':'$loc'}),
      cond({'lt':['$shroud','$n']},[cond(q('card',payment),[exhaust(aid),push('DiscardFromHand',dict(discardAmount=1,discardFilter=int_icon,discardInvestigator='$iid',discardSource='$source',discardStrategy='DiscardChoose',discardThen=None,discardTarget=None)),{'discover':{'amount':2}}])])])])
 supports[6]['_abilities'][0]['criteria']=t('Criteria',[t('ControlsThis'),t('AssetExists',match('asset',own,t('AssetReady')))])
-# A single shared cap across all non-agenda cards, not one allowance per host.
-# Increasing the threshold by the eligible amount leaves every doom counter in place.
-def non_agenda_doom():
-    kinds={'asset':'AnyAsset','enemy':'AnyEnemy','location':'Anywhere','investigator':'Anyone',
-           'treachery':'AnyTreachery','event':'AnyEvent'}
-    values=[{'sum':{'map':k.title()+'Doom','kind':k,'of':{'query':q(k,t(m))}}} for k,m in kinds.items()]
-    # A native IgnoreDoomOnThis 1 already discounted the first doom on each
-    # affected asset. Never let that same counter protect the agenda twice.
-    discounted=match('asset',t('AssetWithDoom',positive),t('AssetWithModifier',t('IgnoreDoomOnThis',1)))
-    return {'subtract':[{'add':values},dict(query=q('asset',discounted),mode='count')]}
+DEAL_BADGE='custom:忽略毁灭'
 
-def allowance():
-    on_back=count('asset',holder,scandal)
-    return {'min':[total(),non_agenda_doom(),{'multiply':[4,on_back]}]}
+def deal_amount():
+    scopes={'asset':t('AnyAsset'),'enemy':t('AnyEnemy'),'location':t('Anywhere'),
+            'investigator':t('Anyone'),'treachery':t('AnyTreachery'),'event':t('AnyEvent')}
+    raw={'add':[{'sum':dict(map=k.title()+'Doom',kind=k,of={'query':q(k,m)})}
+                for k,m in scopes.items()]}
+    ignored=match('asset',t('AssetWithDoom',positive),
+                  t('AssetWithModifier',t('IgnoreDoomOnThis',1)))
+    return {'min':[total(),{'max':[0,{'subtract':[raw,amount(ignored)]}]}]}
 
-# The core rechecks the target after the AgendaWouldAdvance windows.
-# Apply only to this agenda, then retire the effect as ForTarget resolves.
-def deal_hook(name,steps):
-    return {'on':name,'global':True,'steps':steps}
 
-deal_target=target('agenda','$agenda')
-deal_apply=[
-    let('agenda',{'first':{'reverse':field('$kind','contents')}}),
-    let('ignored',allowance()),
-    cond({'gt':['$ignored',0]},[
-        {'modify':dict(target=deal_target,modifiers=[t('DoomThresholdModifier','$ignored')],
-                       window=t('EffectPhaseWindow'))}])]
-deal_handlers=[
-    deal_hook('Do',[cond({'eq':[field('$0','tag'),'CheckWindows']},[
-        let('w',{'first':field('$0','contents')}),let('kind',field('$w','windowType')),
-        cond({'eq':[field('$kind','tag'),'AgendaWouldAdvance']},[
-            cond({'eq':[field('$w','windowTiming'),'After']},deal_apply)])])]),
-    deal_hook('CreatedEffect',[cond({'eq':['$2','$source']},[
-        cond({'eq':[field('$3','tag'),'AgendaTarget']},[
-            remember('dealEffect','$0'),remember('dealTarget','$3')])])]),
-    deal_hook('ForTarget',[cond({'eq':[field('$1','tag'),'AdvanceAgendaIfThresholdSatisfied']},[
-        cond({'eq':['$0',memo('dealTarget')]},[
-            let('old',memo('dealEffect')),push('DisableEffect','$old'),
-            remember('dealEffect',None),remember('dealTarget',None)])])])]
+def deal_handlers(independent):
+    # Only one effect per Deal. Its value and the badge share the same calculation.
+    badge=DEAL_BADGE
+    effect=t('EffectModifiers',[dict(source='$source',type=t('DoomThresholdModifier','$n'),
+                                     activeDuringSetup=False)])
+    clear=[cond({'ne':[memo('fx'),None]},[
+        let('prev',memo('fx')),push('DisableEffect','$prev'),
+        remember('fx',None),remember('host',None),remember('size',None)])]
+    create=[remember('host','$key'),remember('size','$n'),
+            push('CreateWindowModifierEffect',[t('EffectUntilCardDiscarded','$cardId'),
+                                                effect,'$source',t('AgendaTarget','$key')])]
+    resize=[let('prev',memo('fx')),push('UpdateEffectMeta',['$prev',effect]),remember('size','$n')]
+    apply=[cond({'ne':[memo('host'),'$key']},clear+create,
+                [cond({'ne':[memo('size'),'$n']},resize)])]
+    def change(op,a,b):
+        return [remember('updating',True),let('delta',{'subtract':[a,b]}),
+                sub('Token',op,['$source',aid,badge,'$delta']),remember('updating',None)]
+    hide=clear+[cond({'gt':['$old',0]},change('RemoveTokens','$old',0))]
+    ordinary=[let('n',deal_amount()),cond({'gt':['$n',0]},apply,clear),
+              cond({'gt':['$n','$old']},change('PlaceTokens','$n','$old')),
+              cond({'gt':['$old','$n']},change('RemoveTokens','$old','$n'))]
+    # Global per-group agendas can remain alone. Their codes come from the catalog.
+    if independent:
+        ids={'unique':{'concat':[independent,['$key']]}}
+        ordinary=[cond({'gt':[{'count':ids},len(independent)]},ordinary,hide)]
+    eligible=[query('agenda',t('AnyAgenda'),'key'),
+              cond(q('agenda',t('AgendaWithModifier',t('OtherDoomSubtracts'))),hide,ordinary)]
+    active=[cond({'eq':[dict(query=q('agenda',t('AnyAgenda')),mode='count'),1]},eligible,hide)]
+    update=[let('old',count('asset',own,badge)),cond(q('asset',scandal),[cond(q('asset',match('asset',own,t('AssetWithModifier',t('Blank')))),hide,active)],hide)]
+    refresh=[cond({'eq':[memo('departing'),None]},[
+             cond({'eq':[memo('updating'),None]},update)])]
+    def hook(event,steps):
+        return dict(on=event,steps=steps,**{'global':True})
+    hooks=[
+        hook('CreatedEffect',[cond({'eq':['$2','$source']},[
+            cond({'eq':[field('$3','contents'),memo('host')]},[
+                cond({'eq':[memo('fx'),None]},[remember('fx','$0')])])])]),
+        hook('Do',[cond({'eq':[field('$0','tag'),'CheckWindows']},refresh)]),
+        hook('ForTarget',[cond({'eq':['$0',aid]},[
+            cond({'eq':[field('$1','tag'),'Noop']},refresh)])])]
+    # Silent mutations can be followed by a prompt without another CheckWindows.
+    for event in ('RemoveTokens_','MoveTokens_','MoveTokensNoDefeated_','ClearTokens_',
+                  'RemoveAllDoom_','QuietlyRemoveFromGame'):
+        hooks.append(hook(event,[cond({'eq':[memo('updating'),None]},
+                                     [push('ForTarget',[aid,t('Noop')])])]))
+    for event,source,dest in [('QuietlyRemoveFromGame','$0',aid),('ReturnToHand','$1',aid),
+                              ('ShuffleIntoDeck','$1',aid),('RemoveFromPlay','$0','$source')]:
+        hooks.append(hook(event,[cond({'eq':[source,dest]},[remember('departing',True)]+clear)]))
+    return hooks
 
-supports[7]=dict(_handlers=deal_handlers,
+
+# A blank Deal cannot run its own handlers. Dream clears only the visible badge.
+def blank_deal_cleanup():
+    blank=match('asset',t('AssetIs','c:marilyn:007'),t('AssetWithModifier',t('Blank')))
+    remove=[query('asset',blank,'deal'),remember('blankDeal',['$0','$deal']),let('shown',count('asset',blank,DEAL_BADGE)),
+            cond({'gt':['$shown',0]},[sub('Token','RemoveTokens',
+                ['$source',target('asset','$deal'),DEAL_BADGE,'$shown'])])]
+    saved=memo('blankDeal')
+    wake=[let('deal',{'first':{'reverse':saved}}),remember('blankDeal',None),
+          push('ForTarget',[target('asset','$deal'),t('Noop')])]
+    return [{'on':'CreatedEffect','global':True,'steps':[cond({'eq':[field('$3','tag'),'AssetTarget']},[cond(q('asset',blank),remove)])]},
+            {'on':'DisableEffect','global':True,'steps':[cond({'eq':['$0',{'first':saved}]},wake)]}]
+
+deal_ready=t('Criteria',[t('ControlsThis'),
+    t('AssetExists',match('asset',holder,t('NotAsset',scandal))),
+    either(marked('asset'),marked('enemy'))])
+supports[7]=dict(
     _abilities=[ability(fast(t('ExhaustCost',aid)),
         label('deal','横置桃色交易 · 将星途璀璨翻至绯闻','Exhaust to flip Stardom to Scandal'),
-        [xstep(),query('asset',holder,'dream')]+turn_over(True,'$dream')+
-        [cond({'eq':['$n',0]},turn_over(False,'$dream'))],
-        criteria=t('Criteria',[t('ControlsThis'),t('AssetExists',match('asset',holder,t('NotAsset',has('asset',scandal))))]))])
+        [query('asset',holder,'dream')]+turn_over(True,'$dream'),criteria=deal_ready)])
 
 def signature_init():
     # InitDeck carries the player's original serialized ArkhamDB metadata.
